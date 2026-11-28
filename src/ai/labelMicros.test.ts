@@ -150,4 +150,38 @@ describe('vitamins and minerals from a label', () => {
     expect(merged.per100g.iron).toBe(42);
     expect(merged.serving).toEqual({ label: 'таблетка', grams: 10 });
   });
+
+  it('the real read of the iron tablets: B12 left in mg (0,0025) becomes 2,5 µg per tablet', () => {
+    // What the model actually answered for the three photos at a readable size.
+    const r = validateLabel({
+      name: 'Железо + Витамины C, B6, B12, фолиевая кислота со вкусом апельсина',
+      brand: null,
+      per100g: {
+        kcal: 10,
+        protein: 0,
+        fat: 0,
+        carbs: 1,
+        iron: 4.2,
+        vitC: 80,
+        vitB6: 1.4,
+        vitB9: 200,
+        vitB12: 0.0025,
+      },
+      per: 'serving',
+      serving: { label: 'таблетка', grams: 0 },
+      confidence: 'high',
+      warnings: ['Энергетическая ценность указана на 1 таблетку'],
+    });
+    if (!r.ok) throw new Error('invalid');
+    const { draft } = labelToDraft(r.value);
+    // ×10: per «100 g» = ten tablets of the fixed 10 g.
+    expect(draft.per100g).toMatchObject({
+      iron: 42,
+      vitC: 800,
+      vitB6: 14,
+      vitB9: 2000,
+      vitB12: 25,
+    });
+    expect(draft.unit).toBe('таблетка');
+  });
 });

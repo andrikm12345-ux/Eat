@@ -267,6 +267,9 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
       label: strOrNull(data.serving.label) ?? 'порция',
       grams: data.serving.grams as number,
     };
+  } else if (data.per === 'serving' && isObj(data.serving) && strOrNull(data.serving.label)) {
+    // Numbers per tablet without a printed mass: the piece is kept (a tablet needs no mass).
+    serving = { label: strOrNull(data.serving.label) as string, grams: 0 };
   }
   if (data.warnings !== undefined && !Array.isArray(data.warnings))
     errors.push('warnings: массив строк');

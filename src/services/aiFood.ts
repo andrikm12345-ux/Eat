@@ -146,6 +146,9 @@ export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
   };
 }
 
+/** Vitamins counted in micrograms. */
+const MICROGRAM_KEYS = new Set(['vitA', 'vitD', 'vitK', 'vitB9', 'vitB12']);
+
 /** A tablet, capsule and the like whose numbers are given per piece. */
 const isCountedPiece = (res: LabelResult): boolean =>
   res.per === 'serving' && !!res.serving && COUNTED_IN_PIECES.test(res.serving.label);
@@ -160,7 +163,11 @@ export function per100gOf(res: LabelResult): LabelResult['per100g'] {
   const g = isCountedPiece(res) ? NOMINAL_PIECE_GRAMS : (res.serving?.grams ?? 0);
   if (!(g > 0)) return res.per100g;
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(res.per100g)) {
+  for (const [k, raw] of Object.entries(res.per100g)) {
+    // A supplement's microgram vitamins left in milligrams (B12 «0,0025 мг» read as 0.0025 µg):
+    // no dose is below 0.1 µg, so such a number is in mg.
+    const v =
+      typeof raw === 'number' && MICROGRAM_KEYS.has(k) && raw > 0 && raw < 0.1 ? raw * 1000 : raw;
     if (typeof v === 'number' && Number.isFinite(v))
       out[k] = Math.round(((v * 100) / g) * 1000) / 1000;
   }
@@ -195,6 +202,10 @@ export function labelToDraft(
       `Калории считались по БЖУ: ИИ прочитал ${Math.round(read)} ккал, а по белкам, жирам и углеводам выходит ${Math.round(per100g.kcal)}. Сверьте с упаковкой.`,
     );
   }
+  if (res.per === 'serving' && !counted && !(res.serving && res.serving.grams > 0))
+    warnings.push(
+      'Цифры на упаковке даны на порцию, а её вес не указан: впишите вес порции, иначе расчёт будет как на 100 г.',
+    );
   if (res.confidence === 'low')
     warnings.push('Низкая уверенность распознавания — сверьте с упаковкой.');
   return {
@@ -203,7 +214,7 @@ export function labelToDraft(
       ...(res.brand && !NOT_A_BRAND.test(res.brand) ? { brand: res.brand } : {}),
       ...((barcode ?? res.barcode) ? { barcode: (barcode ?? res.barcode) as string } : {}),
       per100g,
-      servings: serving && !isHundredGrams(serving) ? [serving] : [],
+      servings: serving && serving.grams > 0 && !isHundredGrams(serving) ? [serving] : [],
       // Tablets, capsules and the like are counted in pieces, not weighed.
       ...(counted && serving ? { unit: serving.label } : {}),
     },
