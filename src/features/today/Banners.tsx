@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router';
 import { toLocalDate } from '../../domain/dates';
-import { backupDue, measurementDue, weighOverdue } from '../../domain/reminders';
+import { measurementDue, weighOverdue } from '../../domain/reminders';
 import { repos } from '../../db/repos';
 import { bannerDismissKey, SETTINGS } from '../../db/settingsKeys';
 import { ru } from '../../i18n/ru';
@@ -40,20 +40,6 @@ export function Banners() {
           id: 'weigh',
           text: ru.banners.weigh(overdue),
           action: { label: ru.banners.weighAction, to: '/?action=weigh' },
-        });
-      }
-      const lastBackup =
-        (await repos.settings.get(SETTINGS.lastBackupAt.key, SETTINGS.lastBackupAt.def)).slice(
-          0,
-          10,
-        ) || null;
-      const firstUse =
-        (await repos.goals.list()).map((g) => g.createdAt.slice(0, 10)).sort()[0] ?? null;
-      if (backupDue(lastBackup, firstUse, today) && !(await dismissed('backup'))) {
-        out.push({
-          id: 'backup',
-          text: ru.banners.backup,
-          action: { label: ru.banners.backupAction, to: '/data' },
         });
       }
     }

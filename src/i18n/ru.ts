@@ -732,8 +732,6 @@ export const ru = {
     measureAction: 'К замерам',
     weigh: (n: number) => `Не взвешивались ${n} дн.`,
     weighAction: 'Взвеситься',
-    backup: 'Давно не было резервной копии данных.',
-    backupAction: 'Экспорт',
   },
   checkin: {
     title: 'Пересчёт цели',
