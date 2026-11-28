@@ -72,4 +72,18 @@ describe('vitamins and minerals of a product', () => {
     expect(screen.getByText(ru.foods.microMore(16))).toBeVisible();
     expect(screen.getByLabelText('Цинк')).not.toBeVisible();
   });
+
+  it('a supplement shows no warning about calories against macros (its few kcal are rounded)', async () => {
+    const f = await repos.foods.add({
+      name: 'Шипучие таблетки',
+      per100g: { kcal: 100, protein: 0, fat: 0, carbs: 10, iron: 42 },
+      servings: [{ label: 'таблетка', grams: 10 }],
+      unit: 'таблетка',
+      source: 'ai_label',
+      verified: true,
+    });
+    await renderApp(`/foods/${f.id}/edit`);
+    await screen.findByLabelText('Железо');
+    expect(screen.queryByText(/расхождение больше 20/)).toBeNull();
+  });
 });

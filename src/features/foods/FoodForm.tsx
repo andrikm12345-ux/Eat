@@ -242,7 +242,9 @@ export function FoodForm({
           <NumberField label={t.fat} suffix="г" value={val('fat')} onChange={set('fat')} />
           <NumberField label={t.carbs} suffix="г" value={val('carbs')} onChange={set('carbs')} />
         </Row>
-        {inconsistent && <Notice>{t.inconsistent(formatKcal(atwaterKcal(macros)))}</Notice>}
+        {inconsistent && !isSupplement && (
+          <Notice>{t.inconsistent(formatKcal(atwaterKcal(macros)))}</Notice>
+        )}
         <Row>
           {OPTIONAL.slice(0, 2).map((k) => (
             <NumberField key={k} label={t[k]} suffix="г" value={val(k)} onChange={set(k)} />
