@@ -124,11 +124,13 @@ const medianOf = (xs: number[]) => {
 export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
   const first = reads[0] as LabelResult;
   if (reads.length < 2) return first;
+  // Every read is first brought to per 100 g (a per-serving read by the exact rule), then they vote.
+  const per100s = reads.map(per100gOf);
   const per100g: Record<string, number> = {};
-  const keys = new Set(reads.flatMap((r) => Object.keys(r.per100g)));
+  const keys = new Set(per100s.flatMap((p) => Object.keys(p)));
   for (const k of keys) {
-    const xs = reads
-      .map((r) => (r.per100g as Record<string, number | undefined>)[k])
+    const xs = per100s
+      .map((p) => (p as Record<string, number | undefined>)[k])
       .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
     if (xs.length >= Math.ceil(reads.length / 2)) per100g[k] = medianOf(xs);
   }
@@ -139,7 +141,27 @@ export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
     barcode: reads.find((r) => r.barcode)?.barcode ?? null,
     serving: reads.find((r) => r.serving)?.serving ?? null,
     per100g: per100g as LabelResult['per100g'],
+    // already converted: the merged read has no per-serving part left
+    perServing: undefined,
   };
+}
+
+/**
+ * Values per 100 g of a label read. Printed per-serving values (tablets, capsules) are converted
+ * here by the exact rule (value × 100 ÷ grams of the serving): the model only reads them, it is
+ * not trusted with the arithmetic.
+ */
+export function per100gOf(res: LabelResult): LabelResult['per100g'] {
+  const ps = res.perServing;
+  const g = res.serving?.grams ?? 0;
+  if (!ps || !(g > 0)) return res.per100g;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(ps)) {
+    if (typeof v === 'number' && Number.isFinite(v))
+      out[k] = Math.round(((v * 100) / g) * 1000) / 1000;
+  }
+  const base = { kcal: 0, protein: 0, fat: 0, carbs: 0, ...out };
+  return base as LabelResult['per100g'];
 }
 
 /** Product draft from a label read (per 100 g), with warnings incl. Atwater check. */
@@ -147,7 +169,7 @@ export function labelToDraft(
   res: LabelResult,
   barcode?: string,
 ): { draft: FoodDraft; warnings: string[] } {
-  let per100g = withKcal(res.per100g);
+  let per100g = withKcal(per100gOf(res));
   const warnings = [...res.warnings];
   const counted =
     !!res.serving && COUNTED_IN_PIECES.test(res.serving.label) && !isHundredGrams(res.serving);

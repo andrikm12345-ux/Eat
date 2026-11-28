@@ -239,6 +239,8 @@ export type LabelResult = {
     satFat?: number;
     salt?: number;
   } & Partial<Record<(typeof LABEL_MICRO_KEYS)[number], number>>;
+  /** Values exactly as printed per serving / tablet; the app converts them to per 100 g. */
+  perServing?: Partial<LabelResult['per100g']>;
   serving: { label: string; grams: number } | null;
   confidence: Confidence;
   warnings: string[];
@@ -258,6 +260,17 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
   );
   if (n && (n.protein as number) + (n.fat as number) + (n.carbs as number) > 101)
     errors.push('per100g: сумма БЖУ больше 100 г');
+  let perServing: LabelResult['perServing'];
+  if (isObj(data.perServing)) {
+    const ps = per100(
+      data.perServing,
+      'perServing',
+      errors,
+      [],
+      ['kcal', 'protein', 'fat', 'carbs', 'fiber', 'sugar', 'satFat', 'salt', ...LABEL_MICRO_KEYS],
+    );
+    if (ps && Object.keys(ps).length) perServing = ps as LabelResult['perServing'];
+  }
   if (!CONF.includes(data.confidence as Confidence)) errors.push('confidence: high|medium|low');
   let serving: LabelResult['serving'] = null;
   if (isObj(data.serving) && num(data.serving.grams) && (data.serving.grams as number) > 0) {
@@ -276,6 +289,7 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
       brand: strOrNull(data.brand),
       barcode: strOrNull(data.barcode),
       per100g: n as LabelResult['per100g'],
+      ...(perServing ? { perServing } : {}),
       serving,
       confidence: data.confidence as Confidence,
       warnings: Array.isArray(data.warnings)

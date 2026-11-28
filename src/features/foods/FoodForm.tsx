@@ -108,6 +108,28 @@ export function FoodForm({
   const per100Price = pricePer100g(price ?? undefined, priceGrams ?? undefined);
   const priceNeedsGrams =
     price !== null && price > 0 && priceFor === 'pack' && !(packGrams && packGrams > 0);
+  // The vitamins the label gave stay on top; the rest is folded away. The split is fixed at the
+  // start, so a field does not jump away while it is being typed in.
+  const [readMicros] = useState(() =>
+    MICROS.filter((d) => typeof initial.per100g[d.key] === 'number'),
+  );
+  const otherMicros = MICROS.filter((d) => !readMicros.includes(d));
+  const microRows = (list: typeof MICROS) =>
+    Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2)).map(
+      (pair) => (
+        <Row key={pair.map((d) => d.key).join()}>
+          {pair.map((d) => (
+            <NumberField
+              key={d.key}
+              label={d.name}
+              suffix={d.unit}
+              value={val(d.key)}
+              onChange={set(d.key)}
+            />
+          ))}
+        </Row>
+      ),
+    );
   const val = (k: string) => (typeof n[k] === 'number' ? (n[k] as number) : null);
   const set = (k: string) => (v: number | null) => setN((p) => ({ ...p, [k]: v }));
 
@@ -229,17 +251,14 @@ export function FoodForm({
         </Row>
       </Card>
       <Card>
-        <Collapsible title={t.microTitle} defaultOpen={MICROS.some((d) => val(d.key) !== null)}>
+        <Collapsible title={t.microTitle} defaultOpen={readMicros.length > 0}>
           <p>{t.microHint}</p>
-          {MICROS.map((d) => (
-            <NumberField
-              key={d.key}
-              label={d.name}
-              suffix={d.unit}
-              value={val(d.key)}
-              onChange={set(d.key)}
-            />
-          ))}
+          {microRows(readMicros)}
+          {otherMicros.length > 0 && (
+            <Collapsible title={t.microMore(otherMicros.length)}>
+              {microRows(otherMicros)}
+            </Collapsible>
+          )}
         </Collapsible>
       </Card>
       <Card title={t.servings}>

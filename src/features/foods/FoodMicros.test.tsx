@@ -12,6 +12,7 @@ describe('vitamins and minerals of a product', () => {
     await user.type(await screen.findByLabelText(ru.foods.name), 'Витамины шипучие');
     await user.type(screen.getByLabelText(ru.foods.kcal), '250');
     await user.click(screen.getByText(ru.foods.microTitle));
+    await user.click(screen.getByText(ru.foods.microMore(18)));
     await user.type(screen.getByLabelText('Железо'), '105');
     await user.type(screen.getByLabelText('Витамин C'), '2000');
     await user.click(screen.getByRole('button', { name: ru.foods.save }));
@@ -50,5 +51,20 @@ describe('vitamins and minerals of a product', () => {
       expect(f?.unit).toBe('таблетка');
       expect(f?.servings).toEqual([{ label: 'таблетка', grams: 4 }]);
     });
+  });
+
+  it('the vitamins the label gave are on top, the other fields are folded away', async () => {
+    const f = await repos.foods.add({
+      name: 'С железом',
+      per100g: { kcal: 100, protein: 0, fat: 0, carbs: 25, iron: 12, vitC: 80 },
+      servings: [],
+      source: 'user',
+      verified: true,
+    });
+    await renderApp(`/foods/${f.id}/edit`);
+    expect(await screen.findByLabelText('Железо')).toBeVisible();
+    expect(screen.getByLabelText('Витамин C')).toBeVisible();
+    expect(screen.getByText(ru.foods.microMore(16))).toBeVisible();
+    expect(screen.getByLabelText('Цинк')).not.toBeVisible();
   });
 });
