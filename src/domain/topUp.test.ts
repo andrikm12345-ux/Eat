@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { habitsFrom, kindOf, topUps, type Habit } from './topUp';
+import { habitsFrom, kindOf, shortFoodName, topUps, type Habit } from './topUp';
 import type { Entry } from './types';
 
 const per = (kcal: number, protein: number) => ({ kcal, protein, fat: 0, carbs: 0 });
@@ -312,5 +312,53 @@ describe('top up the day', () => {
     const ideas = topUps(own, { kcal: 600, protein: 40 }, 5, { hour: 14, ownOnly: true });
     for (const o of ideas) expect(o.items.every((h) => !h.store)).toBe(true);
     expect(topUps([], { kcal: 600, protein: 40 }, 5, { hour: 14, ownOnly: true })).toEqual([]);
+  });
+});
+
+describe('tidy ideas', () => {
+  it('fricassee, goulash, pilaf and the like are meat (not before sleep)', () => {
+    for (const n of ['Фрикасе в сливочном соусе', 'Гуляш', 'Плов с курицей', 'Тефтели', 'Жаркое'])
+      expect(kindOf(n)).toBe('meat');
+    expect(kindOf('Рулетик с маком')).not.toBe('meat');
+  });
+
+  it('short names: no brand after « · », no «ультрапастеризованный»', () => {
+    expect(shortFoodName('Молочный Коктейль · Chudo')).toBe('Молочный Коктейль');
+    expect(shortFoodName('Коктейль молочный ультрапастеризованный «Малиновый пломбир»')).toBe(
+      'Коктейль молочный «Малиновый пломбир»',
+    );
+    expect(shortFoodName('Гречка варёная')).toBe('Гречка варёная');
+  });
+
+  it('two ideas that differ only by one food of the same kind are one idea', () => {
+    const h = (name: string, kcal: number, grams: number) => ({
+      name,
+      grams,
+      per100g: { kcal, protein: 3, fat: 3, carbs: 20 },
+      uses: 5,
+    });
+    const ideas = topUps(
+      [
+        h('Белый батон', 260, 50),
+        h('Рулетик с маком', 400, 110),
+        h('Коктейль клубника', 70, 900),
+        h('Коктейль малина', 70, 900),
+        h('Гречка варёная', 110, 300),
+        h('Сыр', 350, 30),
+      ],
+      { kcal: 1300, protein: 40 },
+      3,
+      { goalType: 'gain', hour: 13 },
+    );
+    const sets = ideas.map((o) =>
+      o.items
+        .map((x) => x.name)
+        .sort()
+        .join('+'),
+    );
+    const bothShakes = sets.filter(
+      (s) => s.includes('Белый батон') && s.includes('Рулетик') && s.includes('Коктейль'),
+    );
+    expect(bothShakes.length).toBeLessThanOrEqual(1);
   });
 });

@@ -4,7 +4,7 @@ import { dayTotals } from '../../domain/day';
 import { toLocalTime } from '../../domain/dates';
 import { formatGrams, formatKcal } from '../../domain/format';
 import { exerciseBonus } from '../../domain/met';
-import { isEvening, topUps, type TopUp } from '../../domain/topUp';
+import { isEvening, shortFoodName, topUps, type TopUp } from '../../domain/topUp';
 import { ru } from '../../i18n/ru';
 import { reviewKey, useReview } from '../../state/review';
 import { Button, Card, Notice, Segmented } from '../../ui/kit';
@@ -23,7 +23,8 @@ const TIME_OPTIONS = [
   { value: 'any', label: t.time.any },
 ] as const;
 
-const line = (o: TopUp) => o.items.map((h) => `${h.name} ${formatGrams(h.grams)} г`).join(' + ');
+const line = (o: TopUp) =>
+  o.items.map((h) => `${shortFoodName(h.name)} ${formatGrams(h.grams)} г`).join(' + ');
 
 /**
  * "Что докупить": what to buy in a shop for the rest of today. Simple ready foods that fit the

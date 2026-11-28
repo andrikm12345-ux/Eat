@@ -22,12 +22,28 @@ export type FoodKind = 'egg' | 'curd' | 'meat' | 'sweet' | 'drink' | 'other';
 const EGG = /яйц|омлет|яичниц/;
 const CURD = /творог|творож|сырник/;
 const MEAT =
-  /куриц|курин|цыпл|говяд|свинин|свиной|индейк|телят|баранин|мяс|колбас|сосиск|сарделк|ветчин|бекон|фарш|котлет|бургер|шашлык|стейк|печенк|печень\b|тушенк|грудк|окорок|шницел|наггетс|пельмен|хинкал|шаурм|шаверм|салями|буженин/;
+  /куриц|курин|цыпл|говяд|свинин|свиной|индейк|телят|баранин|мяс|колбас|сосиск|сарделк|ветчин|бекон|фарш|котлет|бургер|шашлык|стейк|печенк|печень\b|тушенк|грудк|окорок|шницел|наггетс|пельмен|хинкал|шаурм|шаверм|салями|буженин|фрикасе|гуляш|плов|азу\b|бефстроган|жаркое|тефтел|фрикадел|отбивн|кебаб|люля|утк|утин|гусин|кролик|чахохбил|карбонад|рульк|ребрышк|ребра\b/;
 const SWEET =
   /торт|пирожн|конфет|шоколад|мороженое|пломбир|печенье|вафл|булочк|круассан|пончик|десерт|зефир|халва|варенье/;
 // Sweet drinks: «Сок…» (but not «в собственном соку»), nectar, lemonade, cocktails, cola...
 const DRINK =
   /(?:^|[\s«"])сок(?:[\s«"]|$)|нектар|напиток|коктейл|лимонад|морс|компот|кола\b|газиров|смузи|квас|энергетик/;
+
+/** Words of a package name that tell nothing at a glance. */
+const NOISE_WORDS =
+  /\s*(ультрапастеризованн|пастеризованн|стерилизованн|термизированн|питьев|натуральн|классическ)[а-яё]*/giu;
+
+/**
+ * A name short enough to read in a list: without the brand after « · » and without words such as
+ * «ультрапастеризованный». The product itself keeps its full name.
+ */
+export function shortFoodName(name: string): string {
+  const short = (name.split(' · ')[0] ?? name)
+    .replace(NOISE_WORDS, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return short ? short.charAt(0).toUpperCase() + short.slice(1) : name;
+}
 
 export function kindOf(name: string): FoodKind {
   const n = normalizeSearch(name);
@@ -413,9 +429,24 @@ export function topUps(
   const picked: TopUp[] = [];
   const seen = new Set<string>();
   const used = new Map<string, number>();
+  // "Батон + рулетик + клубничный коктейль" and "батон + рулетик + малиновый коктейль" are one
+  // idea: the same foods but one, and that one of the same kind.
+  const nearCopy = (a: TopUp['items'], b: TopUp['items']) => {
+    if (a.length !== b.length || a.length < 2) return false;
+    const bNames = new Set(b.map((h) => h.name));
+    const differ = a.filter((h) => !bNames.has(h.name));
+    if (differ.length > 1) return false;
+    const kinds = (xs: TopUp['items']) =>
+      xs
+        .map((h) => kindOf(h.name))
+        .sort()
+        .join();
+    return kinds(a) === kinds(b);
+  };
   const take = (o: (typeof options)[number]) => {
     const names = o.items.map((h) => h.name);
     if (names.every((x) => seen.has(x))) return;
+    if (picked.some((p) => nearCopy(o.items, p.items))) return;
     // A choice, not one food in every idea: each food comes at most twice.
     if (names.some((x) => (used.get(x) ?? 0) >= 2)) return;
     names.forEach((x) => {

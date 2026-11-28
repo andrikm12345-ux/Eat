@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { repos } from '../../db/repos';
 import { addDays, toLocalTime } from '../../domain/dates';
 import { formatGrams, formatKcal } from '../../domain/format';
-import { habitsFrom, isEvening, topUps, type TopUp } from '../../domain/topUp';
+import { habitsFrom, isEvening, shortFoodName, topUps, type TopUp } from '../../domain/topUp';
 import type { Goal, Nutrients } from '../../domain/types';
 import { ru } from '../../i18n/ru';
 import { reviewKey, useReview } from '../../state/review';
@@ -16,7 +16,7 @@ const t = ru.today.topUp;
 
 /** "Творог 5% 200 г + Банан 120 г". */
 const describe = (o: TopUp) =>
-  o.items.map((h) => `${h.name} ${formatGrams(h.grams)} г`).join(' + ');
+  o.items.map((h) => `${shortFoodName(h.name)} ${formatGrams(h.grams)} г`).join(' + ');
 
 /**
  * "Чем добрать норму": ideas for the rest of today from what the person usually eats, in their
