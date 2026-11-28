@@ -325,6 +325,14 @@ export const ru = {
     fiberOf: (v: string, goal: string) => `${v} из\u00A0${goal}\u00A0г`,
     completeHint: 'Помогает точнее рассчитать расход энергии',
     flowTitle: 'Поток дня',
+    micro: {
+      title: 'Витамины сегодня',
+      reached: (name: string, pct: number) => `${name}: ${pct}\u00A0% суточной нормы уже есть`,
+      overLimit: (ul: string, unit: string) =>
+        `выше безопасного верхнего уровня (${ul}\u00A0${unit})`,
+      avoid: (list: string) => `Сегодня лучше не добавлять богатое им: ${list}.`,
+      note: 'Это справка по записям, не назначение врача. Считаются только продукты, у которых известен состав.',
+    },
     topUp: {
       title: 'Чем добрать норму',
       left: (kcal: string) => `Осталось ${kcal}\u00A0ккал`,
@@ -1060,6 +1068,7 @@ export const ru = {
     micro7: '7 дней',
     micro30: '30 дней',
     microNorm: (p: number) => `${p} % нормы`,
+    microFoods: (list: string) => `Чем добрать: ${list}`,
     microCoverage: (p: number) => `покрытие ${p} %`,
     microLow: 'данных мало',
     microNoData:

@@ -4,6 +4,7 @@ import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import type { LabelResult, MealResult } from '../ai/validators';
+import { COUNTED_IN_PIECES } from '../domain/pieces';
 import type { FoodDraft } from '../domain/off';
 
 export const MATCH_THRESHOLD = 0.8;
@@ -101,8 +102,7 @@ const isHundredGrams = (s: { label: string; grams: number }) =>
 /** "Сделано в Венгрии", "Произведено в…": a country of origin, not a manufacturer (often misread as the brand). */
 export const NOT_A_BRAND = /(^|\s)(сделан\S*|произведен\S*|изготовлен\S*|страна|made\s+in)(\s|$)/i;
 
-/** What a label's serving is called when the product is counted in pieces. */
-export const COUNTED_IN_PIECES = /таблет|капсул|драже|пастил|саше|стик|пакетик|ампул/i;
+export { COUNTED_IN_PIECES };
 
 /** "Пицца No2" → "Пицца №2": a Latin "No" before a number is the numero sign. */
 export const tidyName = (s: string): string => s.replace(/\bNo\.?\s?(?=\d)/g, '№').trim();

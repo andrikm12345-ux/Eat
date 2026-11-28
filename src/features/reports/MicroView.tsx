@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { addDays, ageOn, toLocalDate } from '../../domain/dates';
 import { formatGrams } from '../../domain/format';
+import { richFoods } from '../../domain/microAdvice';
 import { microReport } from '../../domain/micros';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
@@ -33,6 +34,7 @@ export function MicroView() {
     return list.sort((a, b) => Number(a.lowData) - Number(b.lowData) || a.ratio - b.ratio);
   }, [period, today]);
 
+  const foods = useLiveQuery(() => repos.foods.list(), []);
   const known = (rows ?? []).filter((m) => !m.lowData);
   const unknown = (rows ?? []).filter((m) => m.lowData);
   const row = (m: NonNullable<typeof rows>[number]) => (
@@ -62,6 +64,15 @@ export function MicroView() {
         {m.deficit ? ` · ${t.microBelow}` : ''}
         {m.above ? ` · ${t.microAbove}` : ''}
       </span>
+      {m.deficit && foods && richFoods(foods, m.def.key, 4).length > 0 && (
+        <p className={listStyles.muted} style={{ margin: '2px 0 0', fontSize: 'var(--fs-6)' }}>
+          {t.microFoods(
+            richFoods(foods, m.def.key, 4)
+              .map((f) => f.name.toLowerCase())
+              .join(', '),
+          )}
+        </p>
+      )}
     </div>
   );
 

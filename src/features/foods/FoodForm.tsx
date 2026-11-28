@@ -6,6 +6,7 @@ import { ru } from '../../i18n/ru';
 import { isValidEan } from '../../domain/ean';
 import { LABEL_MICRO_KEYS } from '../../ai/validators';
 import { NUTRIENT_DEFS } from '../../domain/nutrientDefs';
+import { COUNTED_IN_PIECES } from '../../domain/pieces';
 import { formatRub, pricePer100g } from '../../domain/price';
 import {
   Button,
@@ -148,6 +149,9 @@ export function FoodForm({
     grams: s.grams as number,
   }));
   const pieceServing = byPiece ? validServings[0] : undefined;
+  const pieceLike = validServings.some((s) => COUNTED_IN_PIECES.test(s.label));
+  // Vitamins are for supplements (what the label reader found, or tablets/capsules): not for food.
+  const isSupplement = byPiece || pieceLike || readMicros.length > 0;
   const noGrams = servings.find((s) => s.label.trim() && !(s.grams && s.grams > 0));
   const nameOk = name.trim().length > 0;
   const kcalOk = kcal >= 0 && kcal <= 900;
@@ -250,17 +254,19 @@ export function FoodForm({
           ))}
         </Row>
       </Card>
-      <Card>
-        <Collapsible title={t.microTitle} defaultOpen={readMicros.length > 0}>
-          <p>{t.microHint}</p>
-          {microRows(readMicros)}
-          {otherMicros.length > 0 && (
-            <Collapsible title={t.microMore(otherMicros.length)}>
-              {microRows(otherMicros)}
-            </Collapsible>
-          )}
-        </Collapsible>
-      </Card>
+      {isSupplement && (
+        <Card>
+          <Collapsible title={t.microTitle} defaultOpen={readMicros.length > 0}>
+            <p>{t.microHint}</p>
+            {microRows(readMicros)}
+            {otherMicros.length > 0 && (
+              <Collapsible title={t.microMore(otherMicros.length)}>
+                {microRows(otherMicros)}
+              </Collapsible>
+            )}
+          </Collapsible>
+        </Card>
+      )}
       <Card title={t.servings}>
         {servings.map((s, i) => (
           <Row key={i}>
@@ -295,7 +301,7 @@ export function FoodForm({
           )}
         </div>
       </Card>
-      {validServings.length > 0 && (
+      {validServings.length > 0 && (byPiece || pieceLike) && (
         <Card>
           <Switch
             label={t.countInUnit(validServings[0]?.label ?? '')}

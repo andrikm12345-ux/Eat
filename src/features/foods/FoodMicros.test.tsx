@@ -11,6 +11,11 @@ describe('vitamins and minerals of a product', () => {
     await renderApp('/foods/new');
     await user.type(await screen.findByLabelText(ru.foods.name), 'Витамины шипучие');
     await user.type(screen.getByLabelText(ru.foods.kcal), '250');
+    // The vitamins block belongs to supplements: it appears once the serving is a tablet.
+    expect(screen.queryByText(ru.foods.microTitle)).toBeNull();
+    await user.click(screen.getByRole('button', { name: ru.foods.addServing }));
+    await user.type(screen.getByLabelText(ru.foods.servingLabel), 'таблетка');
+    await user.type(screen.getByLabelText(ru.foods.servingGrams), '4');
     await user.click(screen.getByText(ru.foods.microTitle));
     await user.click(screen.getByText(ru.foods.microMore(18)));
     await user.type(screen.getByLabelText('Железо'), '105');

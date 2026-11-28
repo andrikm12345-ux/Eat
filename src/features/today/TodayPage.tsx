@@ -12,6 +12,7 @@ import { ActivityCard } from './ActivityCard';
 import { DayFlow } from './DayFlow';
 import { DayHero } from './DayHero';
 import { useDay } from './useDay';
+import { MicroDayCard } from './MicroDayCard';
 import { TopUpCard } from './TopUpCard';
 import { WaterCard } from './WaterCard';
 import styles from './today.module.css';
@@ -42,6 +43,7 @@ export default function TodayPage() {
           <Card title={ru.today.flowTitle} tone="food">
             <DayFlow entries={day.entries} />
           </Card>
+          <MicroDayCard date={date} entries={day.entries} />
           {goal && date === today && day.entries.length > 0 && (
             <TopUpCard today={today} totals={dayTotals(day.entries)} goal={goal} />
           )}
