@@ -13,13 +13,16 @@ import type { Repos } from '../db/repos';
 
 /** Item snapshot for `grams` of a food. */
 export function itemFromFood(
-  food: Pick<Food, 'id' | 'name' | 'per100g'>,
+  food: Pick<Food, 'id' | 'name' | 'per100g'> & Partial<Pick<Food, 'unit' | 'servings'>>,
   grams: number,
 ): EntryItem {
+  // A product counted in pieces keeps what one piece is, so the entry can be shown and edited in pieces.
+  const piece = food.unit ? food.servings?.find((s) => s.label === food.unit) : undefined;
   return {
     foodId: food.id,
     name: food.name,
     grams,
+    ...(piece ? { unit: { label: piece.label, grams: piece.grams } } : {}),
     nutrients: scaleNutrients(food.per100g, grams),
   };
 }

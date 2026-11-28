@@ -8,6 +8,8 @@ export type FoodDraft = {
   barcode?: string;
   per100g: Nutrients;
   servings: Serving[];
+  /** Counted in pieces (tablets): the label of the serving it is counted by. */
+  unit?: string;
 };
 
 type OffNutriments = Record<string, number | string | undefined>;

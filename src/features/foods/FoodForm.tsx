@@ -15,6 +15,7 @@ import {
   Notice,
   NumberField,
   Row,
+  Switch,
   TextField,
 } from '../../ui/kit';
 import styles from './foodForm.module.css';
@@ -27,6 +28,7 @@ export type FoodDraft = {
   barcode?: string | undefined;
   per100g: Partial<Nutrients>;
   servings: Serving[];
+  unit?: string | undefined;
   store?: string | undefined;
   price?: number | undefined;
   priceGrams?: number | undefined;
@@ -35,6 +37,7 @@ export type FoodDraft = {
 type Saved = Pick<Food, 'name' | 'per100g' | 'servings'> & {
   brand?: string;
   barcode?: string;
+  unit?: string;
   store?: string;
   price?: number;
   priceGrams?: number;
@@ -82,6 +85,9 @@ export function FoodForm({
     initial.servings,
   );
   const [grams, setGrams] = useState<number | null>(100);
+  // Counted in pieces (tablets, capsules): the amount eaten is a number of pieces.
+  const [byPiece, setByPiece] = useState(!!initial.unit);
+  const [pieces, setPieces] = useState<number | null>(1);
   const [store, setStore] = useState(initial.store ?? '');
   const [price, setPrice] = useState<number | null>(initial.price ?? null);
   const [priceFor, setPriceFor] = useState<PriceFor>(
@@ -119,6 +125,7 @@ export function FoodForm({
     label: s.label.trim() || (i === 0 ? t.servingDefault : `${t.servingDefault} ${i + 1}`),
     grams: s.grams as number,
   }));
+  const pieceServing = byPiece ? validServings[0] : undefined;
   const noGrams = servings.find((s) => s.label.trim() && !(s.grams && s.grams > 0));
   const nameOk = name.trim().length > 0;
   const kcalOk = kcal >= 0 && kcal <= 900;
@@ -136,8 +143,11 @@ export function FoodForm({
           : priceNeedsGrams
             ? t.packNeedsGrams
             : null;
-  const portion = scaleNutrients(per100g, grams ?? 0);
-  const gramsOk = grams !== null && grams > 0 && grams < 5000;
+  const eatenGrams = pieceServing ? (pieces ?? 0) * pieceServing.grams : (grams ?? 0);
+  const portion = scaleNutrients(per100g, eatenGrams);
+  const gramsOk = pieceServing
+    ? pieces !== null && pieces > 0 && pieces <= 1000
+    : grams !== null && grams > 0 && grams < 5000;
   const code = barcode.trim();
   const record = () => ({
     name: name.trim(),
@@ -145,6 +155,7 @@ export function FoodForm({
     servings: validServings,
     ...(brand.trim() ? { brand: brand.trim() } : {}),
     ...(barcode.trim() ? { barcode: barcode.trim() } : {}),
+    ...(byPiece && validServings[0] ? { unit: validServings[0].label } : {}),
     ...(store.trim() ? { store: store.trim() } : {}),
     ...(price !== null && price > 0 && priceGrams && priceGrams > 0 ? { price, priceGrams } : {}),
   });
@@ -265,10 +276,34 @@ export function FoodForm({
           )}
         </div>
       </Card>
+      {validServings.length > 0 && (
+        <Card>
+          <Switch
+            label={t.countInUnit(validServings[0]?.label ?? '')}
+            checked={byPiece}
+            onChange={setByPiece}
+            hint={t.countHint}
+          />
+        </Card>
+      )}
       {logger && (
         <Card title={t.eatenTitle}>
-          <NumberField label={t.eatenGrams} suffix={ru.units.g} value={grams} onChange={setGrams} />
-          {validServings.length > 0 && (
+          {pieceServing ? (
+            <NumberField
+              label={t.eatenPieces(pieceServing.label)}
+              suffix={pieceServing.label}
+              value={pieces}
+              onChange={setPieces}
+            />
+          ) : (
+            <NumberField
+              label={t.eatenGrams}
+              suffix={ru.units.g}
+              value={grams}
+              onChange={setGrams}
+            />
+          )}
+          {validServings.length > 0 && !pieceServing && (
             <Chips
               label={t.servings}
               value={grams}
@@ -307,7 +342,7 @@ export function FoodForm({
             block
             disabled={!valid || !gramsOk}
             hint={problem ?? (gramsOk ? null : t.needGrams)}
-            onClick={() => void logger.onLog(record(), Math.round((grams ?? 0) * 10) / 10)}
+            onClick={() => void logger.onLog(record(), Math.round(eatenGrams * 10) / 10)}
           >
             {t.addToDiary}
           </Button>

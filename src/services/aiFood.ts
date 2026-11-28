@@ -98,6 +98,9 @@ export async function mealToDraft(
 const isHundredGrams = (s: { label: string; grams: number }) =>
   s.grams === 100 && /^\s*100\s*г/i.test(s.label);
 
+/** What a label's serving is called when the product is counted in pieces. */
+export const COUNTED_IN_PIECES = /таблет|капсул|драже|пастил|саше|стик|пакетик|ампул/i;
+
 /** "Пицца No2" → "Пицца №2": a Latin "No" before a number is the numero sign. */
 export const tidyName = (s: string): string => s.replace(/\bNo\.?\s?(?=\d)/g, '№').trim();
 
@@ -162,6 +165,10 @@ export function labelToDraft(
       ...((barcode ?? res.barcode) ? { barcode: (barcode ?? res.barcode) as string } : {}),
       per100g,
       servings: res.serving && !isHundredGrams(res.serving) ? [res.serving] : [],
+      // Tablets, capsules and the like are counted in pieces, not weighed.
+      ...(res.serving && COUNTED_IN_PIECES.test(res.serving.label) && !isHundredGrams(res.serving)
+        ? { unit: res.serving.label }
+        : {}),
     },
     warnings,
   };

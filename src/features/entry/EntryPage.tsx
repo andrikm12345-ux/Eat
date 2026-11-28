@@ -71,16 +71,33 @@ function EntryEditor({ entry }: { entry: Entry }) {
           <div key={i}>
             <p style={{ margin: 'var(--sp-1) 0', fontWeight: 'var(--fw-semibold)' }}>{it.name}</p>
             <Row>
-              <NumberField
-                label={ru.portion.grams}
-                suffix="г"
-                value={it.grams || null}
-                onChange={(v) =>
-                  v !== null &&
-                  v > 0 &&
-                  setItems(items.map((x, j) => (j === i ? rescaleItem(x, v) : x)))
-                }
-              />
+              {it.unit ? (
+                <NumberField
+                  label={ru.portion.pieces}
+                  suffix={it.unit.label}
+                  value={it.grams ? Math.round((it.grams / it.unit.grams) * 100) / 100 : null}
+                  onChange={(v) =>
+                    v !== null &&
+                    v > 0 &&
+                    setItems(
+                      items.map((x, j) =>
+                        j === i && x.unit ? rescaleItem(x, v * x.unit.grams) : x,
+                      ),
+                    )
+                  }
+                />
+              ) : (
+                <NumberField
+                  label={ru.portion.grams}
+                  suffix="г"
+                  value={it.grams || null}
+                  onChange={(v) =>
+                    v !== null &&
+                    v > 0 &&
+                    setItems(items.map((x, j) => (j === i ? rescaleItem(x, v) : x)))
+                  }
+                />
+              )}
               <div className={styles.muted} style={{ alignSelf: 'center' }}>
                 {formatKcal(it.nutrients.kcal)} ккал · Б {formatGrams(it.nutrients.protein)} · Ж{' '}
                 {formatGrams(it.nutrients.fat)} · У {formatGrams(it.nutrients.carbs)}

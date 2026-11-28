@@ -74,6 +74,11 @@ export type Food = BaseRecord & {
   lastUsedAt?: IsoDateTime;
   useCount: number;
   lastGrams?: number;
+  /**
+   * The product is counted in pieces (tablets, capsules), not in grams: the label of the serving
+   * it is counted by. Its grams are only an internal mass of one piece.
+   */
+  unit?: string;
   /** Where the person buys it ("Пятёрочка", "Рынок"). */
   store?: string;
   /** Price in roubles for `priceGrams` grams (a pack, a kilo, 100 g). */
@@ -114,6 +119,8 @@ export type EntryItem = {
   recipeId?: string;
   name: string;
   grams: number;
+  /** Set for products counted in pieces: what one piece is and its internal mass in grams. */
+  unit?: { label: string; grams: number };
   /** Snapshot at save time; later food edits do not change past days. */
   nutrients: Nutrients;
   confidence?: Confidence;

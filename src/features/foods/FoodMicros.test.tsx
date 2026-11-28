@@ -34,4 +34,21 @@ describe('vitamins and minerals of a product', () => {
     expect(field).toBeVisible();
     expect(field).toHaveValue('12');
   });
+
+  it('the switch "count in pieces" is saved as the unit of the product', async () => {
+    const user = userEvent.setup();
+    await renderApp('/foods/new');
+    await user.type(await screen.findByLabelText(ru.foods.name), 'Таблетки с железом');
+    await user.type(screen.getByLabelText(ru.foods.kcal), '250');
+    await user.click(screen.getByRole('button', { name: ru.foods.addServing }));
+    await user.type(screen.getByLabelText(ru.foods.servingLabel), 'таблетка');
+    await user.type(screen.getByLabelText(ru.foods.servingGrams), '4');
+    await user.click(screen.getByRole('switch', { name: ru.foods.countInUnit('таблетка') }));
+    await user.click(screen.getByRole('button', { name: ru.foods.save }));
+    await waitFor(async () => {
+      const f = (await repos.foods.list()).find((x) => x.name === 'Таблетки с железом');
+      expect(f?.unit).toBe('таблетка');
+      expect(f?.servings).toEqual([{ label: 'таблетка', grams: 4 }]);
+    });
+  });
 });

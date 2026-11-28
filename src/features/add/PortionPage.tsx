@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { formatGrams, formatKcal } from '../../domain/format';
+import { microLines } from '../../domain/microLines';
 import { isKcalInconsistent, scaleNutrients } from '../../domain/nutrients';
 import type { Food } from '../../domain/types';
 import { repos } from '../../db/repos';
@@ -34,7 +35,10 @@ function Portion({ food }: { food: Food }) {
   const target = useAddTarget();
   const navigate = useNavigate();
   const setDate = useUi((s) => s.setDate);
-  const [unit, setUnit] = useState<string>('g');
+  // A product counted in pieces (tablets) is entered in pieces only.
+  const pieceUnit =
+    food.unit && food.servings.some((s) => s.label === food.unit) ? food.unit : null;
+  const [unit, setUnit] = useState<string>(pieceUnit ?? 'g');
   const [grams, setGrams] = useState<number | null>(
     food.lastGrams ?? food.servings[0]?.grams ?? 100,
   );
@@ -44,7 +48,8 @@ function Portion({ food }: { food: Food }) {
   const serving = food.servings.find((s) => s.label === unit);
   const total = serving ? (count ?? 0) * serving.grams : (grams ?? 0);
   const n = scaleNutrients(food.per100g, total);
-  const valid = total > 0 && total < 5000;
+  const valid = total > 0 && (pieceUnit ? (count ?? 0) <= 1000 : total < 5000);
+  const micro = microLines(n);
 
   async function add() {
     if (!valid) return;
@@ -58,7 +63,7 @@ function Portion({ food }: { food: Food }) {
     <Page title={food.name}>
       {food.brand && <p className={styles.muted}>{food.brand}</p>}
       {isKcalInconsistent(food.per100g) && <Notice>{ru.search.inconsistent}</Notice>}
-      {food.servings.length > 0 && (
+      {food.servings.length > 0 && !pieceUnit && (
         <Chips
           label={t.unit}
           value={unit}
@@ -72,7 +77,33 @@ function Portion({ food }: { food: Food }) {
           ]}
         />
       )}
-      {serving ? (
+      {pieceUnit && serving ? (
+        <div className={styles.stepper}>
+          <button
+            type="button"
+            className={styles.stepBtn}
+            aria-label={t.piecesMinus}
+            onClick={() => setCount(Math.max(0, Math.round((count ?? 0) - 1)))}
+          >
+            −
+          </button>
+          <NumberField
+            label={t.pieces}
+            value={count}
+            onChange={setCount}
+            suffix={serving.label}
+            autoFocus
+          />
+          <button
+            type="button"
+            className={styles.stepBtn}
+            aria-label={t.piecesPlus}
+            onClick={() => setCount(Math.round((count ?? 0) + 1))}
+          >
+            +
+          </button>
+        </div>
+      ) : serving ? (
         <NumberField label={t.count} value={count} onChange={setCount} suffix={serving.label} />
       ) : (
         <div className={styles.stepper}>
@@ -111,6 +142,11 @@ function Portion({ food }: { food: Food }) {
         {n.fiber !== undefined && (
           <Stat label={ru.foods.fiber} value={`${formatGrams(n.fiber)} г`} />
         )}
+        {micro.map((line) => (
+          <p key={line} className={styles.muted} style={{ margin: 0 }}>
+            {line}
+          </p>
+        ))}
       </Card>
       <Row>
         <DateField label={ru.today.date} value={date} onChange={setD} />
