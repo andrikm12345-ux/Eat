@@ -1,0 +1,37 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+import { repos } from '../../db/repos';
+import { ru } from '../../i18n/ru';
+import { renderApp } from '../../test/renderApp';
+
+describe('vitamins and minerals of a product', () => {
+  it('can be typed in and are saved with the product', async () => {
+    const user = userEvent.setup();
+    await renderApp('/foods/new');
+    await user.type(await screen.findByLabelText(ru.foods.name), 'Витамины шипучие');
+    await user.type(screen.getByLabelText(ru.foods.kcal), '250');
+    await user.click(screen.getByText(ru.foods.microTitle));
+    await user.type(screen.getByLabelText('Железо'), '105');
+    await user.type(screen.getByLabelText('Витамин C'), '2000');
+    await user.click(screen.getByRole('button', { name: ru.foods.save }));
+    await waitFor(async () => {
+      const f = (await repos.foods.list()).find((x) => x.name === 'Витамины шипучие');
+      expect(f?.per100g).toMatchObject({ kcal: 250, iron: 105, vitC: 2000 });
+    });
+  });
+
+  it('an existing product with vitamins shows them opened', async () => {
+    const f = await repos.foods.add({
+      name: 'С железом',
+      per100g: { kcal: 100, protein: 0, fat: 0, carbs: 25, iron: 12 },
+      servings: [],
+      source: 'user',
+      verified: true,
+    });
+    await renderApp(`/foods/${f.id}/edit`);
+    const field = await screen.findByLabelText('Железо');
+    expect(field).toBeVisible();
+    expect(field).toHaveValue('12');
+  });
+});

@@ -368,9 +368,17 @@ export function Switch({
 }
 
 /** Collapsible section (native details/summary: accessible, no JS state). */
-export function Collapsible({ title, children }: { title: string; children: ReactNode }) {
+export function Collapsible({
+  title,
+  children,
+  defaultOpen,
+}: {
+  title: string;
+  children: ReactNode;
+  defaultOpen?: boolean;
+}) {
   return (
-    <details className={styles.collapsible}>
+    <details className={styles.collapsible} {...(defaultOpen ? { open: true } : {})}>
       <summary className={styles.collapsibleSummary}>{title}</summary>
       <div className={styles.collapsibleBody}>{children}</div>
     </details>

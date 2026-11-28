@@ -4,8 +4,19 @@ import { atwaterKcal, isKcalInconsistent, scaleNutrients } from '../../domain/nu
 import type { Food, Nutrients, Serving } from '../../domain/types';
 import { ru } from '../../i18n/ru';
 import { isValidEan } from '../../domain/ean';
+import { LABEL_MICRO_KEYS } from '../../ai/validators';
+import { NUTRIENT_DEFS } from '../../domain/nutrientDefs';
 import { formatRub, pricePer100g } from '../../domain/price';
-import { Button, Card, Chips, Notice, NumberField, Row, TextField } from '../../ui/kit';
+import {
+  Button,
+  Card,
+  Chips,
+  Collapsible,
+  Notice,
+  NumberField,
+  Row,
+  TextField,
+} from '../../ui/kit';
 import styles from './foodForm.module.css';
 
 const t = ru.foods;
@@ -38,6 +49,7 @@ const PRICE_OPTIONS = [
 ] as const;
 
 const OPTIONAL = ['fiber', 'sugar', 'satFat', 'salt'] as const;
+const MICROS = NUTRIENT_DEFS.filter((d) => (LABEL_MICRO_KEYS as readonly string[]).includes(d.key));
 
 /** Food editor. Returns a complete per-100 g record (kcal from Atwater when empty). */
 export function FoodForm({
@@ -204,6 +216,20 @@ export function FoodForm({
             <NumberField key={k} label={t[k]} suffix="г" value={val(k)} onChange={set(k)} />
           ))}
         </Row>
+      </Card>
+      <Card>
+        <Collapsible title={t.microTitle} defaultOpen={MICROS.some((d) => val(d.key) !== null)}>
+          <p>{t.microHint}</p>
+          {MICROS.map((d) => (
+            <NumberField
+              key={d.key}
+              label={d.name}
+              suffix={d.unit}
+              value={val(d.key)}
+              onChange={set(d.key)}
+            />
+          ))}
+        </Collapsible>
       </Card>
       <Card title={t.servings}>
         {servings.map((s, i) => (

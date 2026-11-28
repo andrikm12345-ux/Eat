@@ -200,6 +200,31 @@ export function validateMeal(data: unknown): Valid<MealResult> {
   };
 }
 
+/**
+ * Vitamins and minerals a label may carry (per 100 g, in the units of NUTRIENT_DEFS: mg, µg, and
+ * omega-3 in g). Read from the "Состав" table of supplements and fortified products.
+ */
+export const LABEL_MICRO_KEYS = [
+  'sodium',
+  'potassium',
+  'calcium',
+  'iron',
+  'magnesium',
+  'zinc',
+  'vitA',
+  'vitC',
+  'vitD',
+  'vitE',
+  'vitK',
+  'vitB1',
+  'vitB2',
+  'vitB3',
+  'vitB6',
+  'vitB9',
+  'vitB12',
+  'omega3',
+] as const;
+
 export type LabelResult = {
   name: string | null;
   brand: string | null;
@@ -213,7 +238,7 @@ export type LabelResult = {
     sugar?: number;
     satFat?: number;
     salt?: number;
-  };
+  } & Partial<Record<(typeof LABEL_MICRO_KEYS)[number], number>>;
   serving: { label: string; grams: number } | null;
   confidence: Confidence;
   warnings: string[];
@@ -229,7 +254,7 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
     'per100g',
     errors,
     ['kcal', 'protein', 'fat', 'carbs'],
-    ['fiber', 'sugar', 'satFat', 'salt'],
+    ['fiber', 'sugar', 'satFat', 'salt', ...LABEL_MICRO_KEYS],
   );
   if (n && (n.protein as number) + (n.fat as number) + (n.carbs as number) > 101)
     errors.push('per100g: сумма БЖУ больше 100 г');
