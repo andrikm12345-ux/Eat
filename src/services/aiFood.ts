@@ -4,7 +4,7 @@ import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import type { LabelResult, MealResult } from '../ai/validators';
-import { COUNTED_IN_PIECES } from '../domain/pieces';
+import { COUNTED_IN_PIECES, NOMINAL_PIECE_GRAMS } from '../domain/pieces';
 import type { FoodDraft } from '../domain/off';
 
 export const MATCH_THRESHOLD = 0.8;
@@ -139,29 +139,39 @@ export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
     name: reads.find((r) => r.name)?.name ?? null,
     brand: reads.find((r) => r.brand)?.brand ?? null,
     barcode: reads.find((r) => r.barcode)?.barcode ?? null,
-    serving: reads.find((r) => r.serving)?.serving ?? null,
+    serving: servingOf(reads.find((r) => r.serving) ?? first) ?? null,
     per100g: per100g as LabelResult['per100g'],
-    // already converted: the merged read has no per-serving part left
-    perServing: undefined,
+    // already converted: the merged read is per 100 g
+    per: undefined,
   };
 }
 
+/** A tablet, capsule and the like whose numbers are given per piece. */
+const isCountedPiece = (res: LabelResult): boolean =>
+  res.per === 'serving' && !!res.serving && COUNTED_IN_PIECES.test(res.serving.label);
+
 /**
- * Values per 100 g of a label read. Printed per-serving values (tablets, capsules) are converted
- * here by the exact rule (value × 100 ÷ grams of the serving): the model only reads them, it is
- * not trusted with the arithmetic.
+ * Values per 100 g of a label read. Numbers printed per serving are converted here by the exact rule
+ * (value × 100 ÷ mass of the serving); the model only reads them, it is not trusted with the
+ * arithmetic. A counted piece (tablet, capsule) uses a fixed internal mass.
  */
 export function per100gOf(res: LabelResult): LabelResult['per100g'] {
-  const ps = res.perServing;
-  const g = res.serving?.grams ?? 0;
-  if (!ps || !(g > 0)) return res.per100g;
+  if (res.per !== 'serving') return res.per100g;
+  const g = isCountedPiece(res) ? NOMINAL_PIECE_GRAMS : (res.serving?.grams ?? 0);
+  if (!(g > 0)) return res.per100g;
   const out: Record<string, number> = {};
-  for (const [k, v] of Object.entries(ps)) {
+  for (const [k, v] of Object.entries(res.per100g)) {
     if (typeof v === 'number' && Number.isFinite(v))
       out[k] = Math.round(((v * 100) / g) * 1000) / 1000;
   }
-  const base = { kcal: 0, protein: 0, fat: 0, carbs: 0, ...out };
-  return base as LabelResult['per100g'];
+  return out as LabelResult['per100g'];
+}
+
+/** The serving to keep: a counted piece gets its fixed internal mass. */
+export function servingOf(res: LabelResult): LabelResult['serving'] {
+  if (res.serving && isCountedPiece(res))
+    return { label: res.serving.label, grams: NOMINAL_PIECE_GRAMS };
+  return res.serving;
 }
 
 /** Product draft from a label read (per 100 g), with warnings incl. Atwater check. */
@@ -171,8 +181,8 @@ export function labelToDraft(
 ): { draft: FoodDraft; warnings: string[] } {
   let per100g = withKcal(per100gOf(res));
   const warnings = [...res.warnings];
-  const counted =
-    !!res.serving && COUNTED_IN_PIECES.test(res.serving.label) && !isHundredGrams(res.serving);
+  const serving = servingOf(res);
+  const counted = !!serving && COUNTED_IN_PIECES.test(serving.label) && !isHundredGrams(serving);
   // The model reads the protein / fat / carbs well but sometimes takes kilojoules for kcal or
   // guesses the calories. When they clearly disagree with the macros, the macros win (and the
   // person is told what the model had read).
@@ -193,9 +203,9 @@ export function labelToDraft(
       ...(res.brand && !NOT_A_BRAND.test(res.brand) ? { brand: res.brand } : {}),
       ...((barcode ?? res.barcode) ? { barcode: (barcode ?? res.barcode) as string } : {}),
       per100g,
-      servings: res.serving && !isHundredGrams(res.serving) ? [res.serving] : [],
+      servings: serving && !isHundredGrams(serving) ? [serving] : [],
       // Tablets, capsules and the like are counted in pieces, not weighed.
-      ...(counted && res.serving ? { unit: res.serving.label } : {}),
+      ...(counted && serving ? { unit: serving.label } : {}),
     },
     warnings,
   };
