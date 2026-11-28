@@ -98,6 +98,9 @@ export async function mealToDraft(
 const isHundredGrams = (s: { label: string; grams: number }) =>
   s.grams === 100 && /^\s*100\s*г/i.test(s.label);
 
+/** "Сделано в Венгрии", "Произведено в…": a country of origin, not a manufacturer (often misread as the brand). */
+export const NOT_A_BRAND = /(^|\s)(сделан\S*|произведен\S*|изготовлен\S*|страна|made\s+in)(\s|$)/i;
+
 /** What a label's serving is called when the product is counted in pieces. */
 export const COUNTED_IN_PIECES = /таблет|капсул|драже|пастил|саше|стик|пакетик|ампул/i;
 
@@ -146,10 +149,14 @@ export function labelToDraft(
 ): { draft: FoodDraft; warnings: string[] } {
   let per100g = withKcal(res.per100g);
   const warnings = [...res.warnings];
+  const counted =
+    !!res.serving && COUNTED_IN_PIECES.test(res.serving.label) && !isHundredGrams(res.serving);
   // The model reads the protein / fat / carbs well but sometimes takes kilojoules for kcal or
   // guesses the calories. When they clearly disagree with the macros, the macros win (and the
   // person is told what the model had read).
-  if (isKcalInconsistent(per100g, LABEL_KCAL_TOLERANCE)) {
+  // Not for tablets and capsules: their few printed kilocalories are rounded and mean nothing, so
+  // the printed number stays and no warning is shown.
+  if (!counted && isKcalInconsistent(per100g, LABEL_KCAL_TOLERANCE)) {
     const read = per100g.kcal;
     per100g = { ...per100g, kcal: Math.round(atwaterKcal(per100g) * 10) / 10 };
     warnings.push(
@@ -161,14 +168,12 @@ export function labelToDraft(
   return {
     draft: {
       name: tidyName(res.name ?? ''),
-      ...(res.brand ? { brand: res.brand } : {}),
+      ...(res.brand && !NOT_A_BRAND.test(res.brand) ? { brand: res.brand } : {}),
       ...((barcode ?? res.barcode) ? { barcode: (barcode ?? res.barcode) as string } : {}),
       per100g,
       servings: res.serving && !isHundredGrams(res.serving) ? [res.serving] : [],
       // Tablets, capsules and the like are counted in pieces, not weighed.
-      ...(res.serving && COUNTED_IN_PIECES.test(res.serving.label) && !isHundredGrams(res.serving)
-        ? { unit: res.serving.label }
-        : {}),
+      ...(counted && res.serving ? { unit: res.serving.label } : {}),
     },
     warnings,
   };

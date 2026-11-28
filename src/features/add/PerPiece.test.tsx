@@ -98,4 +98,42 @@ describe('a product counted in pieces (tablets)', () => {
     expect(await screen.findByLabelText(ru.portion.grams)).toBeVisible();
     expect(screen.queryByLabelText(ru.portion.pieces)).toBeNull();
   });
+
+  it('a country of origin read as the brand is dropped, a real brand stays', () => {
+    const read = (brand: string) => {
+      const r = validateLabel({
+        name: 'Железо+',
+        brand,
+        per100g: { kcal: 250, protein: 0, fat: 0, carbs: 27.5 },
+        serving: { label: 'таблетка', grams: 4 },
+        confidence: 'high',
+      });
+      if (!r.ok) throw new Error('invalid');
+      return labelToDraft(r.value).draft.brand;
+    };
+    expect(read('Сделано в Венгрии')).toBeUndefined();
+    expect(read('Произведено в Германии')).toBeUndefined();
+    expect(read('Made in Hungary')).toBeUndefined();
+    expect(read('Solgar')).toBe('Solgar');
+    expect(read('Валлетта')).toBe('Валлетта');
+  });
+
+  it('the calories of a tablet are not "corrected" or warned about, those of food still are', () => {
+    const mk = (label: string) => {
+      const r = validateLabel({
+        name: 'x',
+        per100g: { kcal: 250, protein: 0, fat: 0, carbs: 32.5 },
+        serving: { label, grams: 4 },
+        confidence: 'high',
+      });
+      if (!r.ok) throw new Error('invalid');
+      return labelToDraft(r.value);
+    };
+    const pill = mk('таблетка');
+    expect(pill.draft.per100g.kcal).toBe(250);
+    expect(pill.warnings.some((w) => w.startsWith('Калории считались'))).toBe(false);
+    const food = mk('порция');
+    expect(food.draft.per100g.kcal).toBe(130);
+    expect(food.warnings.some((w) => w.startsWith('Калории считались'))).toBe(true);
+  });
 });
