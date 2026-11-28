@@ -121,7 +121,7 @@ export function TopUpCard({
           </ul>
           <p className={styles.topUpHint}>
             {t.hint}
-            {isEvening(hour) ? ` ${t.hintEvening}` : ''}
+            {isEvening(hour) ? ` ${goalType === 'gain' ? t.hintEveningGain : t.hintEvening}` : ''}
           </p>
         </>
       )}

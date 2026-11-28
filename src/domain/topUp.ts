@@ -315,7 +315,9 @@ export function topUps(
     // Eggs and curd once a day: the person said "яйца уже ела сегодня".
     if ((k === 'egg' || k === 'curd') && eatenKinds.has(k)) return false;
     // Before sleep: nothing heavy (meat), and curd is a morning food.
-    if (evening && (k === 'meat' || k === 'curd' || k === 'egg')) return false;
+    // Not when gaining: protein before sleep (curd, eggs, meat) helps the muscles overnight.
+    if (evening && ctx.goalType !== 'gain' && (k === 'meat' || k === 'curd' || k === 'egg'))
+      return false;
     if (evening && k === 'sweet' && ctx.goalType === 'lose') return false;
     // Losing: no sweet drinks (juice, milkshake) as a way to fill the day.
     if (k === 'drink' && ctx.goalType === 'lose') return false;

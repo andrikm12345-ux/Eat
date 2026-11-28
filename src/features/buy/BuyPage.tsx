@@ -149,7 +149,9 @@ export default function BuyPage() {
           )}
           <p className={styles.topUpHint}>
             {t.hint[left?.goalType ?? 'maintain']}
-            {isEvening(hour) ? ` ${t.hintEvening}` : ''}
+            {isEvening(hour)
+              ? ` ${left?.goalType === 'gain' ? t.hintEveningGain : t.hintEvening}`
+              : ''}
           </p>
         </Card>
       )}

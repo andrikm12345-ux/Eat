@@ -362,3 +362,33 @@ describe('tidy ideas', () => {
     expect(bothShakes.length).toBeLessThanOrEqual(1);
   });
 });
+
+describe('evening and the goal', () => {
+  const habits: Habit[] = [
+    {
+      name: 'Творог 5%',
+      grams: 200,
+      per100g: { kcal: 121, protein: 17, fat: 5, carbs: 2 },
+      uses: 5,
+    },
+    {
+      name: 'Куриная грудка',
+      grams: 150,
+      per100g: { kcal: 165, protein: 31, fat: 4, carbs: 0 },
+      uses: 5,
+    },
+    { name: 'Банан', grams: 120, per100g: { kcal: 89, protein: 1, fat: 0, carbs: 23 }, uses: 5 },
+  ];
+  const names = (goalType: 'gain' | 'lose') =>
+    topUps(habits, { kcal: 600, protein: 60 }, 3, { goalType, hour: 22, ownOnly: true }).flatMap(
+      (o) => o.items.map((h) => h.name),
+    );
+  it('gaining: curd and meat are offered in the evening too', () => {
+    const n = names('gain');
+    expect(n.some((x) => x.startsWith('Творог') || x.startsWith('Куриная'))).toBe(true);
+  });
+  it('losing: not before sleep', () => {
+    const n = names('lose');
+    expect(n.some((x) => x.startsWith('Творог') || x.startsWith('Куриная'))).toBe(false);
+  });
+});
