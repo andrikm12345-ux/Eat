@@ -8,6 +8,7 @@ import { ru } from '../../i18n/ru';
 import { Card, Collapsible, Segmented } from '../../ui/kit';
 import listStyles from '../add/add.module.css';
 import todayStyles from '../today/today.module.css';
+import styles from './reports.module.css';
 
 const t = ru.reports;
 
@@ -36,9 +37,9 @@ export function MicroView() {
   const unknown = (rows ?? []).filter((m) => m.lowData);
   const row = (m: NonNullable<typeof rows>[number]) => (
     <div key={m.def.key} style={{ marginBottom: 'var(--sp-3)' }}>
-      <div className={todayStyles.barLabel}>
-        <span>{m.def.name}</span>
-        <span className={todayStyles.barValue}>
+      <div className={styles.microLabel}>
+        <span className={styles.microName}>{m.def.name}</span>
+        <span className={styles.microValue}>
           {formatGrams(m.avg)} {m.def.unit} ·{' '}
           {m.lowData ? t.microLow : t.microNorm(Math.round(m.ratio * 100))}
         </span>

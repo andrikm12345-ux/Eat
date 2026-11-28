@@ -66,3 +66,22 @@
     animation: none;
   }
 }
+
+/* A micronutrient row: the name on the left, the amount and verdict on the right, never glued. */
+.microLabel {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-1);
+}
+.microName {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.microValue {
+  flex: 0 1 auto;
+  text-align: right;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
