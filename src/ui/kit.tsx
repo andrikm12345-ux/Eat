@@ -372,13 +372,19 @@ export function Collapsible({
   title,
   children,
   defaultOpen,
+  inline,
 }: {
   title: string;
   children: ReactNode;
   defaultOpen?: boolean;
+  /** Inside a card, in line with its rows (no own background). */
+  inline?: boolean;
 }) {
   return (
-    <details className={styles.collapsible} {...(defaultOpen ? { open: true } : {})}>
+    <details
+      className={`${styles.collapsible} ${inline ? styles.collapsibleInline : ''}`}
+      {...(defaultOpen ? { open: true } : {})}
+    >
       <summary className={styles.collapsibleSummary}>{title}</summary>
       <div className={styles.collapsibleBody}>{children}</div>
     </details>

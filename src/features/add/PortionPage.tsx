@@ -143,7 +143,7 @@ function Portion({ food }: { food: Food }) {
           <Stat label={ru.foods.fiber} value={`${formatGrams(n.fiber)} г`} />
         )}
         {micro.length > 0 && (
-          <Collapsible title={t.microToggle(micro.length)} defaultOpen={!!pieceUnit}>
+          <Collapsible inline title={t.microToggle(micro.length)} defaultOpen={!!pieceUnit}>
             {micro.map((line) => (
               <p key={line} className={styles.muted} style={{ margin: 0 }}>
                 {line}
