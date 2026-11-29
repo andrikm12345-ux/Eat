@@ -136,4 +136,21 @@ describe('a product counted in pieces (tablets)', () => {
     expect(food.draft.per100g.kcal).toBe(130);
     expect(food.warnings.some((w) => w.startsWith('Калории считались'))).toBe(true);
   });
+
+  it('the vitamins of an ordinary food are folded away until asked for', async () => {
+    const user = userEvent.setup();
+    const f = await repos.foods.add({
+      name: 'Картофель тест',
+      per100g: { kcal: 77, protein: 2, fat: 0.1, carbs: 17, iron: 0.8, vitC: 20, calcium: 12 },
+      servings: [],
+      source: 'user',
+      verified: true,
+    });
+    await renderApp(`/add/food/${f.id}`);
+    const toggle = await screen.findByText(ru.portion.microToggle(3));
+    expect(screen.getByText(/Железо/)).not.toBeVisible();
+    await user.click(toggle);
+    expect(screen.getByText(/Железо/)).toBeVisible();
+    expect(screen.getByText(/Витамин C/)).toBeVisible();
+  });
 });

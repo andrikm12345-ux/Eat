@@ -9,7 +9,7 @@ import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { logFood } from '../../services/entries';
 import { toast, useUi } from '../../state/ui';
-import { Button, Card, Chips, Notice, NumberField, Row, Stat } from '../../ui/kit';
+import { Button, Card, Chips, Collapsible, Notice, NumberField, Row, Stat } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { useAddTarget } from './addTarget';
 import styles from './add.module.css';
@@ -142,11 +142,15 @@ function Portion({ food }: { food: Food }) {
         {n.fiber !== undefined && (
           <Stat label={ru.foods.fiber} value={`${formatGrams(n.fiber)} г`} />
         )}
-        {micro.map((line) => (
-          <p key={line} className={styles.muted} style={{ margin: 0 }}>
-            {line}
-          </p>
-        ))}
+        {micro.length > 0 && (
+          <Collapsible title={t.microToggle(micro.length)} defaultOpen={!!pieceUnit}>
+            {micro.map((line) => (
+              <p key={line} className={styles.muted} style={{ margin: 0 }}>
+                {line}
+              </p>
+            ))}
+          </Collapsible>
+        )}
       </Card>
       <Row>
         <DateField label={ru.today.date} value={date} onChange={setD} />

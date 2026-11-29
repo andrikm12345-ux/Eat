@@ -457,6 +457,7 @@ export const ru = {
     count: 'Количество порций',
     unit: 'Единица',
     pieces: 'Сколько штук',
+    microToggle: (n: number) => `Витамины и минералы (${n})`,
     piecesMinus: 'Минус одна штука',
     piecesPlus: 'Плюс одна штука',
   },
