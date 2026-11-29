@@ -15,12 +15,21 @@ export const ATWATER_TOLERANCE = 0.2;
  * ("данные продукта противоречивы"). Tiny values (< 20 kcal both) are ignored.
  */
 export function isKcalInconsistent(n: Nutrients, tolerance = ATWATER_TOLERANCE): boolean {
-  const calc = atwaterKcal(n);
-  const declared = n.kcal;
-  if (!(declared > 0) && !(calc > 0)) return false;
-  if (Math.max(declared, calc) < 20) return false;
-  const base = Math.max(declared, calc);
-  return Math.abs(declared - calc) / base > tolerance;
+  const off = (calc: number) => {
+    const declared = n.kcal;
+    if (!(declared > 0) && !(calc > 0)) return false;
+    if (Math.max(declared, calc) < 20) return false;
+    return Math.abs(declared - calc) / Math.max(declared, calc) > tolerance;
+  };
+  if (!off(atwaterKcal(n))) return false;
+  // Fibre gives about 2 kcal per gram, not 4: when the carbs include it (psyllium: 87 g of carbs,
+  // 80 g of them fibre), the calories are lower than the plain sum, and that is correct.
+  const fiber = typeof n.fiber === 'number' ? n.fiber : 0;
+  if (fiber > 0 && fiber <= n.carbs) {
+    const withFiber = 4 * n.protein + 9 * n.fat + 4 * (n.carbs - fiber) + 2 * fiber;
+    return off(withFiber);
+  }
+  return true;
 }
 
 /** Fills kcal from Atwater when it is missing (NaN/undefined/negative). */

@@ -57,3 +57,19 @@ describe('nutrients', () => {
     expect(sumNutrients([])).toEqual(emptyNutrients());
   });
 });
+
+describe('fibre-rich foods and the kcal check', () => {
+  it('psyllium (87 g carbs, 80 g of them fibre, 200 kcal) is consistent', () => {
+    expect(isKcalInconsistent({ kcal: 200, protein: 2, fat: 0.6, carbs: 87, fiber: 80 })).toBe(
+      false,
+    );
+  });
+  it('without fibre the same numbers are a misread', () => {
+    expect(isKcalInconsistent({ kcal: 200, protein: 2, fat: 0.6, carbs: 87 })).toBe(true);
+  });
+  it('a real mismatch is still found with fibre given', () => {
+    expect(isKcalInconsistent({ kcal: 600, protein: 2, fat: 0.6, carbs: 87, fiber: 80 })).toBe(
+      true,
+    );
+  });
+});
