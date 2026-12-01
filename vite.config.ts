@@ -17,6 +17,19 @@ export default defineConfig(({ mode }) => ({
     ),
   },
   plugins: [
+    {
+      name: 'validate-cloudflare-build',
+      apply: 'build',
+      configResolved(config) {
+        if (config.mode !== 'cloudflare') return;
+        if (!config.env.VITE_SENTRY_DSN?.trim()) {
+          throw new Error('VITE_SENTRY_DSN is required for the Cloudflare build (Better Stack).');
+        }
+        if (!/^[0-9a-f]{7,40}$/i.test(COMMIT)) {
+          throw new Error('Set COMMIT_REF to the Git commit SHA for the Cloudflare build.');
+        }
+      },
+    },
     react(),
     VitePWA({
       registerType: 'prompt',

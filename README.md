@@ -6,7 +6,7 @@
 
 - Продакшен: **https://eat.andrikm12345.workers.dev** (Cloudflare Workers). Запасной адрес: https://dnevnik12345.netlify.app
   (те же данные). История хостингов и причины переездов: [Хостинг и переезды](#хостинг-и-переезды).
-- Деплой: `npm run build` и `npx wrangler deploy` (подробно в разделе «Эксплуатация»). Автовыкладка из GitHub
+- Деплой: `npx wrangler@4 deploy` (подробно в разделе «Эксплуатация»). Автовыкладка из GitHub
   в Cloudflare не подключена; пуш в `main` ничего на Cloudflare сам не выкладывает.
 - Этот README написан так, чтобы по нему можно было **собрать всё с нуля** до нынешнего состояния:
   разделы «Как собрать с нуля» и «Внешние сервисы» — для этого; остальное — справка о том, как всё
@@ -286,7 +286,7 @@ Vercel Functions, **11 из 12** возможных на тарифе Hobby (л�
   динамическому ключу; шаблонные зависимости хуков проверяются.
 - `npm run build` — `tsc -b` ловит то, что не ловит `tsc --noEmit`; затем проверка бюджета главного
   бандла (≤ 300 КБ gzip; сейчас ≈ 199 КБ).
-- Привычка: **сначала зелёные тесты, потом коммит и пуш** (пуш в `main` сразу выкладывает).
+- Привычка: **сначала зелёные тесты, потом коммит и пуш**. Cloudflare выкладывается отдельно.
 - Проверка вида — снимки Playwright на 390 и 360 px в светлой и тёмной теме.
 - Описание словами проверялось на наборе из ~50 фраз без ИИ и 26 фраз против живого ИИ (калории
   сравнивались с таблицами). Такой прогон стоит повторять после правок разбора и подсказок.
@@ -307,24 +307,24 @@ Vercel Functions, **11 из 12** возможных на тарифе Hobby (л�
 
 ### Переменные окружения
 
-Значения вписываются **только** в переменные хостинга (Cloudflare: Workers & Pages → `eat` → Settings → Variables and
-Secrets; Netlify: Site configuration → Environment variables). Названия одинаковые на всех хостингах.
+Серверные значения задаются в настройках хостинга (Cloudflare: Workers & Pages → `eat` → Settings → Variables and
+Secrets; Netlify: Site configuration → Environment variables). `VITE_SENTRY_DSN` задаётся в окружении сборки.
 
-| Переменная                                        | Обяз.   | Секрет | Смысл и откуда значение                                                                             |
-| ------------------------------------------------- | ------- | ------ | --------------------------------------------------------------------------------------------------- |
-| `AUTH_SECRET`                                     | да      | да     | ≥ 32 символов. Подпись входа и основа идентификаторов аккаунтов. **Менять нельзя** (см. ниже)       |
-| `KV_REST_API_URL`                                 | да      | нет    | адрес базы Upstash (console.upstash.com → база → REST API)                                          |
-| `KV_REST_API_TOKEN`                               | да      | да     | токен записи той же базы (не «Read-only»). Без этих двух хранилище не подключается                  |
-| `BACKUP_KEY`                                      | да      | да     | ≥ 32 символов, ключ шифрования копий. Хранить **отдельно** от хостинга, в копию он не попадает      |
-| `ADMIN_LOGINS`                                    | нет     | нет    | логины администраторов через запятую (сейчас `blackjack`)                                           |
-| `AI_API_KEY`                                      | для ИИ  | да     | ключ ИИ-сервиса (TokenHarbor, формат `thk_live_…`)                                                  |
-| `AI_BASE_URL`, `AI_MODEL_TEXT`, `AI_MODEL_VISION` | нет     | нет    | по умолчанию TokenHarbor; модели сейчас `deepseek-v4.1-flash:free`                                  |
-| `AI_DAILY_LIMIT`                                  | нет     | нет    | запросов к ИИ на человека в сутки (60)                                                              |
-| `AI_BUDGET_MS`                                    | Netlify | нет    | `57000` на Netlify (лимит запроса 60 с); на Cloudflare и Vercel не нужна                            |
-| `SEARCH_API_KEY`, `SEARCH_DAILY_LIMIT`            | нет     | да/нет | ключ Tavily и суточный лимит                                                                        |
-| `SCRYPT_COST`                                     | нет     | нет    | цена хэша пароля. Не задана = полная (16384). На Cloudflare Free `4096` (задана в `wrangler.jsonc`) |
-| `SIGNUP_DISABLED`, `USER_LABELS`, `RESTORE_UNTIL` | нет     | нет    | закрыть регистрацию (`1`); личный текст кнопки «Взвеситься»; окно восстановления аккаунтов          |
-| `VITE_SENTRY_DSN`                                 | нет     | нет    | включает отчёты об ошибках (попадает в **сборку**, нужна новая выкладка)                            |
+| Переменная                                        | Обяз.      | Секрет | Смысл и откуда значение                                                                             |
+| ------------------------------------------------- | ---------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `AUTH_SECRET`                                     | да         | да     | ≥ 32 символов. Подпись входа и основа идентификаторов аккаунтов. **Менять нельзя** (см. ниже)       |
+| `KV_REST_API_URL`                                 | да         | нет    | адрес базы Upstash (console.upstash.com → база → REST API)                                          |
+| `KV_REST_API_TOKEN`                               | да         | да     | токен записи той же базы (не «Read-only»). Без этих двух хранилище не подключается                  |
+| `BACKUP_KEY`                                      | да         | да     | ≥ 32 символов, ключ шифрования копий. Хранить **отдельно** от хостинга, в копию он не попадает      |
+| `ADMIN_LOGINS`                                    | нет        | нет    | логины администраторов через запятую (сейчас `blackjack`)                                           |
+| `AI_API_KEY`                                      | для ИИ     | да     | ключ ИИ-сервиса (TokenHarbor, формат `thk_live_…`)                                                  |
+| `AI_BASE_URL`, `AI_MODEL_TEXT`, `AI_MODEL_VISION` | нет        | нет    | по умолчанию TokenHarbor; модели сейчас `deepseek-v4.1-flash:free`                                  |
+| `AI_DAILY_LIMIT`                                  | нет        | нет    | запросов к ИИ на человека в сутки (60)                                                              |
+| `AI_BUDGET_MS`                                    | Netlify    | нет    | `57000` на Netlify (лимит запроса 60 с); на Cloudflare и Vercel не нужна                            |
+| `SEARCH_API_KEY`, `SEARCH_DAILY_LIMIT`            | нет        | да/нет | ключ Tavily и суточный лимит                                                                        |
+| `SCRYPT_COST`                                     | нет        | нет    | цена хэша пароля. Не задана = полная (16384). На Cloudflare Free `4096` (задана в `wrangler.jsonc`) |
+| `SIGNUP_DISABLED`, `USER_LABELS`, `RESTORE_UNTIL` | нет        | нет    | закрыть регистрацию (`1`); личный текст кнопки «Взвеситься»; окно восстановления аккаунтов          |
+| `VITE_SENTRY_DSN`                                 | Cloudflare | нет    | адрес приёма ошибок Better Stack, нужен при **сборке**                                              |
 
 На Cloudflare сейчас внесены (как секреты): `AUTH_SECRET`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`, `BACKUP_KEY`,
 `ADMIN_LOGINS`, `AI_API_KEY`, `AI_MODEL_TEXT`, `AI_MODEL_VISION`. Выкладка не стирает их (`keep_vars` в `wrangler.jsonc`).
@@ -441,10 +441,12 @@ Secrets; Netlify: Site configuration → Environment variables). Названи�
 ## Эксплуатация
 
 - **Выложить новую версию на Cloudflare** (с компьютера, нужен токен API с правом «Workers Scripts: Edit»):
-  `COMMIT_REF=$(git rev-parse HEAD) npm run build` и затем
-  `CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… npx wrangler@4 deploy`. `COMMIT_REF` попадает в номер сборки
-  (Ещё → О приложении). Токен после работы удалять. Автовыкладку можно включить в Cloudflare (Workers & Pages → `eat` →
-  Settings → Builds → Connect репозиторий).
+  задайте `VITE_SENTRY_DSN` из Better Stack в окружении сборки или в локальном `.env.cloudflare.local`.
+  Запустите `COMMIT_REF=$(git rev-parse HEAD) npx wrangler@4 deploy` с настроенным доступом к Cloudflare.
+  Wrangler вызовет `npm run build:cloudflare` и остановится без DSN или хеша коммита. `COMMIT_REF` попадает в
+  номер сборки (Ещё → О приложении). При прямой загрузке через API соберите файлы командой
+  `npm run build:cloudflare` перед загрузкой.
+  Автовыкладку можно включить в Cloudflare (Workers & Pages → `eat` → Settings → Builds → Connect репозиторий).
 - Перед каждой выкладкой: `npx tsc -b && npx eslint . --max-warnings=0 && npm run build && npx vitest run`.
 - `git push origin main` сам ничего на Cloudflare не выкладывает; Netlify при этом пересоберётся, если менялся
   код сайта.
