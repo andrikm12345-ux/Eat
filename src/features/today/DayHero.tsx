@@ -10,6 +10,7 @@ import { ACCOUNT } from '../../services/account';
 import { loadStreaks } from '../../services/gamification';
 import { toast, useUi } from '../../state/ui';
 import { motionEnabled } from '../../ui/motion';
+import { FriendsShortcut } from '../friends/FriendsShortcut';
 import { dayTitle } from './dayTitle';
 import { useSwipe } from './useDaySwipe';
 import { SkyHeader } from '../../ui/sky/SkyHeader';
@@ -152,6 +153,7 @@ export function DayHero({
           <span className={styles.muted}>{h.greet[greetingAt(hours)]}</span>
           <strong>{name}</strong>
         </div>
+        <FriendsShortcut />
         {streaks && streaks.log.current > 0 && (
           <Link to="/more/achievements" className={styles.streak}>
             <span aria-hidden="true">🔥</span> {h.streak(streaks.log.current)}

@@ -1,16 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { repos } from '../../db/repos';
 import { toLocalDate } from '../../domain/dates';
 import { ru } from '../../i18n/ru';
-import { getSession } from '../../services/account';
-import {
-  FriendsError,
-  friendsRequest,
-  loadFriends,
-  shareableMilestones,
-} from '../../services/friends';
+import { friendsRequest, shareableMilestones } from '../../services/friends';
 import { toast } from '../../state/ui';
 import { IconCopy, IconFriends, IconPulse, IconSpark, IconTrash, IconTrophy } from '../../ui/icons';
 import { Button, Card, LinkButton, Notice, TextField } from '../../ui/kit';
@@ -18,70 +12,29 @@ import { Page } from '../../ui/Page';
 import { Loading } from '../../ui/states';
 import styles from './FriendsPage.module.css';
 import { friendInvite, friendsUrl } from './invite';
-import type { Contact, FeedPost, FriendsAction, FriendsView } from './types';
+import { friendPostKey, markFriendsSeen } from './seen';
+import type { Contact, FeedPost, FriendsAction } from './types';
+import { friendErrorText, useFriendsFeed } from './useFriendsFeed';
 
 const t = ru.friends;
-const REFRESH_MS = 12_000;
-const icons = { protein: IconSpark, energy: IconPulse, streak: IconTrophy };
+const milestoneIcons = { protein: IconSpark, energy: IconPulse, streak: IconTrophy };
 const formatter = new Intl.DateTimeFormat('ru', { day: 'numeric', month: 'long' });
 const initials = (login: string) => login.slice(0, 1).toUpperCase();
-
-function errorText(error: unknown) {
-  if (!(error instanceof FriendsError)) return t.errors.network;
-  const key = error.message as keyof typeof t.errors;
-  return Object.hasOwn(t.errors, key) ? t.errors[key] : t.errors.unavailable;
-}
 
 export default function FriendsPage() {
   const [params] = useSearchParams();
   const invitation = friendInvite(params) ?? '';
-  const session = useLiveQuery(() => getSession(repos), []);
-  const [tab, setTab] = useState<'feed' | 'people'>(invitation ? 'people' : 'feed');
+  const { session, data, error: feedError, refresh } = useFriendsFeed();
+  const [tab, setTab] = useState<'feed' | 'people'>(
+    invitation || params.get('view') === 'people' ? 'people' : 'feed',
+  );
   const [login, setLogin] = useState(invitation);
-  const [loaded, setLoaded] = useState<{ token: string; data: FriendsView }>();
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const active = useRef<AbortController | null>(null);
   const today = toLocalDate(new Date());
   const available = useLiveQuery(() => shareableMilestones(repos, today), [today]);
-  const token = session?.token;
   const account = session?.login;
-
-  const refresh = useCallback(() => {
-    if (!token || !account) return;
-    active.current?.abort();
-    const controller = new AbortController();
-    active.current = controller;
-    return loadFriends({ token, login: account }, controller.signal).then(
-      (data) => {
-        if (!controller.signal.aborted) {
-          setLoaded({ token, data });
-          setError('');
-        }
-      },
-      (error: unknown) => {
-        if (!controller.signal.aborted) setError(errorText(error));
-      },
-    );
-  }, [account, token]);
-
-  useEffect(() => {
-    void refresh();
-    const resume = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    document.addEventListener('visibilitychange', resume);
-    window.addEventListener('online', resume);
-    const poll = window.setInterval(resume, REFRESH_MS);
-    return () => {
-      window.clearInterval(poll);
-      active.current?.abort();
-      document.removeEventListener('visibilitychange', resume);
-      window.removeEventListener('online', resume);
-    };
-  }, [refresh]);
-
-  const data = loaded && loaded.token === token ? loaded.data : undefined;
+  const error = actionError || feedError;
   const contacts = data?.contacts ?? [];
   const incoming = contacts.filter((contact) => contact.status === 'incoming');
   const accepted = contacts.filter((contact) => contact.status === 'accepted');
@@ -90,6 +43,11 @@ export default function FriendsPage() {
     (milestone) =>
       !data?.posts.some((p) => p.mine && p.date === today && p.milestone === milestone),
   );
+
+  useEffect(() => {
+    if (tab === 'feed' && session && data && document.visibilityState === 'visible')
+      void markFriendsSeen(repos, session, data.posts).catch(() => undefined);
+  }, [data, session, tab]);
 
   async function act(action: FriendsAction) {
     if (!session || busy) return;
@@ -102,7 +60,7 @@ export default function FriendsPage() {
       await refresh();
       toast({ text: t.done[action.action] });
     } catch (error) {
-      setError(errorText(error));
+      setError(friendErrorText(error));
     } finally {
       setBusy(false);
     }
@@ -159,7 +117,7 @@ export default function FriendsPage() {
                   <Card title={t.share} tone="mint">
                     <div className={styles.milestones}>
                       {unshared.map((milestone) => {
-                        const Icon = icons[milestone];
+                        const Icon = milestoneIcons[milestone];
                         return (
                           <Button
                             key={milestone}
@@ -179,7 +137,7 @@ export default function FriendsPage() {
                   <ul className={styles.feed} aria-label={t.feed}>
                     {data.posts.map((post) => (
                       <Post
-                        key={`${post.login}/${post.date}/${post.milestone}`}
+                        key={friendPostKey(post)}
                         post={post}
                         today={today}
                         onWithdraw={
@@ -316,7 +274,7 @@ function Post({
   today: string;
   onWithdraw?: () => void;
 }) {
-  const Icon = icons[post.milestone];
+  const Icon = milestoneIcons[post.milestone];
   return (
     <li className={styles.post}>
       <div className={styles.byline}>

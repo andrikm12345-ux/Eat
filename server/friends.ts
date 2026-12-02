@@ -57,7 +57,11 @@ function validDate(date: unknown, now: number): date is string {
   );
 }
 
-export async function friends(d: Deps, req: Request): Promise<Response> {
+export async function friends(
+  d: Deps,
+  req: Request,
+  onChange?: (ids: string[]) => void,
+): Promise<Response> {
   const id = await userOf(d, req);
   const login = normalizeLogin(req.headers.get('x-account-login') ?? '');
   if (!id || !isValidLogin(login) || userIdFor(d.secret, login) !== id)
@@ -93,8 +97,15 @@ export async function friends(d: Deps, req: Request): Promise<Response> {
         if (!exists) return json({ ok: true });
         me.posts = me.posts.filter((p) => p.date !== date || p.milestone !== milestone);
       }
-      if (await store.compareAndSet([{ path: mine, previous: old, next: JSON.stringify(me) }]))
+      if (await store.compareAndSet([{ path: mine, previous: old, next: JSON.stringify(me) }])) {
+        onChange?.([
+          id,
+          ...Object.entries(me.contacts)
+            .filter(([, contact]) => contact.status === 'accepted')
+            .map(([friendId]) => friendId),
+        ]);
         return json({ ok: true });
+      }
     }
     return json({ error: 'try_again' }, 409);
   }
@@ -141,8 +152,10 @@ export async function friends(d: Deps, req: Request): Promise<Response> {
         { path: mine, previous: oldMine, next: JSON.stringify(me) },
         { path: theirs, previous: oldTheirs, next: JSON.stringify(other) },
       ])
-    )
+    ) {
+      onChange?.([id, otherId]);
       return json({ ok: true });
+    }
   }
   return json({ error: 'try_again' }, 409);
 }

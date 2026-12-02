@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { FriendsView } from '../src/features/friends/types';
 import { createSession, userIdFor } from './auth';
 import { friends } from './friends';
 import type { Deps, Store } from './types';
 
-function setup() {
+function setup(onChange?: (ids: string[]) => void) {
   const files = new Map<string, string>();
   let now = Date.parse('2026-12-02T12:00:00Z');
   const store: Store = {
@@ -33,6 +34,7 @@ function setup() {
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
       }),
+      onChange,
     );
   };
 }
@@ -41,7 +43,8 @@ const achievement = { action: 'publish', date, milestone: 'protein' };
 
 describe('friends feed', () => {
   it('requires mutual approval, publishes an idempotent summary and hides it after removal', async () => {
-    const request = setup();
+    const changes: string[][] = [];
+    const request = setup((ids) => changes.push(ids));
     expect((await request('anna', undefined, 'boris')).status).toBe(401);
     expect((await request('anna', achievement)).status).toBe(409);
     expect((await request('anna', { action: 'invite', login: 'boris' })).status).toBe(200);
@@ -55,6 +58,9 @@ describe('friends feed', () => {
       request('anna', { ...achievement, calories: 2400, protein: 150, weight: 75 }),
       request('anna', achievement),
     ]);
+    expect(changes).toHaveLength(3);
+    expect(changes[0]).toHaveLength(2);
+    expect(changes[2]).toEqual(changes[0]);
     expect(await (await request('boris')).json()).toEqual({
       contacts: [{ login: 'anna', status: 'accepted', since: expect.any(Number) }],
       posts: [
@@ -83,7 +89,7 @@ describe('friends feed', () => {
       request('anna', { action: 'invite', login: 'vera' }),
     ]);
     expect(replies.map((response) => response.status)).toEqual([200, 200]);
-    const { contacts } = await (await request('anna')).json();
+    const { contacts } = (await (await request('anna')).json()) as FriendsView;
     expect(contacts).toHaveLength(2);
     expect(contacts).toEqual(
       expect.arrayContaining([

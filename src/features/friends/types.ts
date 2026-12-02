@@ -24,3 +24,6 @@ export type FriendsView = {
 export type FriendsAction =
   | { action: 'invite' | 'accept' | 'remove'; login: string }
   | { action: 'publish' | 'withdraw'; date: string; milestone: Milestone };
+
+export const friendsLiveProtocol = 'eat-friends-v1';
+export const friendsLiveChanged = 'changed';

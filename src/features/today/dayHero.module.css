@@ -39,6 +39,9 @@
 }
 .hello span {
   font-size: var(--fs-6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .hello strong {
   font-size: 24px;
@@ -57,6 +60,15 @@
   text-decoration: none;
   font-weight: var(--fw-semibold);
   font-size: var(--fs-6);
+}
+
+@media (max-width: 360px) {
+  .top {
+    gap: var(--sp-2);
+  }
+  .streak {
+    padding-inline: var(--sp-2);
+  }
 }
 
 /* ---- date + status ---- */
