@@ -1,6 +1,7 @@
 // Hand-written validators for the strict JSON schemas of prompts A, B and C.
 
 import { isKcalInconsistent } from '../domain/nutrients';
+import { COUNTED_IN_PIECES } from '../domain/pieces';
 import type { Confidence } from '../domain/types';
 
 export type Valid<T> = { ok: true; value: T } | { ok: false; errors: string[] };
@@ -258,8 +259,6 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
     ['kcal', 'protein', 'fat', 'carbs'],
     ['fiber', 'sugar', 'satFat', 'salt', ...LABEL_MICRO_KEYS],
   );
-  if (n && (n.protein as number) + (n.fat as number) + (n.carbs as number) > 101)
-    errors.push('per100g: сумма БЖУ больше 100 г');
   if (!CONF.includes(data.confidence as Confidence)) errors.push('confidence: high|medium|low');
   let serving: LabelResult['serving'] = null;
   if (isObj(data.serving) && num(data.serving.grams) && (data.serving.grams as number) > 0) {
@@ -271,6 +270,12 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
     // Numbers per tablet without a printed mass: the piece is kept (a tablet needs no mass).
     serving = { label: strOrNull(data.serving.label) as string, grams: 0 };
   }
+  const servingWeight =
+    data.per === 'serving' && serving && serving.grams > 0 && !COUNTED_IN_PIECES.test(serving.label)
+      ? serving.grams
+      : 100;
+  if (n && (n.protein as number) + (n.fat as number) + (n.carbs as number) > servingWeight * 1.01)
+    errors.push(`per100g: сумма БЖУ больше ${servingWeight} г`);
   if (data.warnings !== undefined && !Array.isArray(data.warnings))
     errors.push('warnings: массив строк');
   if (errors.length || !n) return { ok: false, errors };
