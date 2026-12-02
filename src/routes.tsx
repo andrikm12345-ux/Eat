@@ -51,6 +51,7 @@ export const routes: RouteObject[] = [
       { path: 'progress/photos', lazy: lazyPage(() => import('./features/progress/PhotosPage')) },
       { path: 'reports', lazy: lazyPage(() => import('./features/reports/ReportsPage')) },
       { path: 'more', lazy: lazyPage(() => import('./features/more/MorePage')) },
+      { path: 'friends', lazy: lazyPage(() => import('./features/friends/FriendsPage')) },
       { path: 'add/search', lazy: lazyPage(() => import('./features/add/SearchPage')) },
       { path: 'add/food/:id', lazy: lazyPage(() => import('./features/add/PortionPage')) },
       { path: 'add/quick', lazy: lazyPage(() => import('./features/add/QuickPage')) },

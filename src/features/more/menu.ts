@@ -8,6 +8,7 @@ import {
   IconCopy,
   IconDatabase,
   IconDownload,
+  IconFriends,
   IconInfo,
   IconPot,
   IconPulse,
@@ -42,6 +43,7 @@ export const MORE_GROUPS: { title: string; items: MenuItem[] }[] = [
       { key: 'profile', to: '/more/profile', Icon: IconUser, tone: 'weight' },
       { key: 'workouts', to: '/workouts', Icon: IconPulse, tone: 'activity' },
       { key: 'achievements', to: '/more/achievements', Icon: IconTrophy, tone: 'sun' },
+      { key: 'friends', to: '/friends', Icon: IconFriends, tone: 'sky' },
     ],
   },
   {

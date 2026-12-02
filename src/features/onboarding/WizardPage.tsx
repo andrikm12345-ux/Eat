@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { friendInvite, friendsUrl } from '../friends/invite';
 import { getSession } from '../../services/account';
 import { navyBodyFat } from '../../domain/body';
 import { addDays, ageOn, formatDateRu, isLocalDate, toLocalDate } from '../../domain/dates';
@@ -78,6 +79,7 @@ export default function WizardPage() {
 
 function Wizard({ initial, editing, today }: { initial: Draft; editing: boolean; today: string }) {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const signedIn = useLiveQuery(async () => !!(await getSession(repos)), []) ?? true;
   const [d, setD] = useState<Draft>(initial);
   const [step, setStep] = useState(0);
@@ -162,7 +164,9 @@ function Wizard({ initial, editing, today }: { initial: Draft; editing: boolean;
         today,
       );
       if (!editing) await requestPersistentStorage();
-      navigate(editing ? '/more/profile' : '/', { replace: true });
+      const invitation = friendInvite(params);
+      const afterSetup = invitation ? friendsUrl(invitation) : '/';
+      navigate(editing ? '/more/profile' : afterSetup, { replace: true });
     } finally {
       setSaving(false);
     }

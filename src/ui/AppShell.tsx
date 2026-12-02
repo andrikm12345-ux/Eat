@@ -12,6 +12,7 @@ import { useProfile } from '../db/hooks';
 import { repos } from '../db/repos';
 import { ACCOUNT } from '../services/account';
 import { AddSheet } from '../features/add/AddSheet';
+import { friendInvite } from '../features/friends/invite';
 import { WeighSheet } from '../features/weight/WeighSheet';
 import { forceUpdate } from '../pwa/forceUpdate';
 import { UpdateBanner } from '../pwa/UpdateBanner';
@@ -116,8 +117,23 @@ export function AppShell() {
       </main>
     );
   }
-  if (!signedIn) return <Navigate to="/welcome" replace />;
-  if (profile === null) return <Navigate to="/wizard" replace />;
+  const invitation = pathname === '/friends' ? friendInvite(params) : null;
+  if (!signedIn)
+    return (
+      <Navigate
+        to={
+          invitation ? `/account?mode=signIn&invite=${encodeURIComponent(invitation)}` : '/welcome'
+        }
+        replace
+      />
+    );
+  if (profile === null)
+    return (
+      <Navigate
+        to={invitation ? `/wizard?invite=${encodeURIComponent(invitation)}` : '/wizard'}
+        replace
+      />
+    );
 
   return (
     <>

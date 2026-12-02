@@ -119,6 +119,12 @@ export const IconUser = mk(
   </>,
 );
 export const IconPulse = mk(<path d="M3 12h4l3-8 4 16 3-8h4" />);
+export const IconFriends = mk(
+  <>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3 20v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M15 5a3 3 0 0 1 0 6m2 2a5 5 0 0 1 4 5v2" />
+  </>,
+);
 export const IconTrophy = mk(
   <path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5v2a3 3 0 003 3M16 6h3v2a3 3 0 01-3 3M12 13v4M9 21h6M10 17h4" />,
 );

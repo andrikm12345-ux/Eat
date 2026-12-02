@@ -49,16 +49,23 @@ jobs:
           git config user.email "backup-bot@users.noreply.github.com"
           rm -rf "data/$day"
           mkdir -p "data/$day"
-          parts="creds/ meta/ admin/ usage/ search-usage/ env/"
+          parts="creds/ meta/ friends/ admin/ usage/ search-usage/ env/"
           for h in 0 1 2 3 4 5 6 7 8 9 a b c d e f; do parts="$parts users/$h"; done
           for p in $parts; do
             name=$(echo "$p" | tr '/' '_')
             code=$(curl -sS -m 120 -o "data/$day/$name.json" -w '%{http_code}' \
               -H "Authorization: Bearer $(jwt)" "$SITE/api/backup?prefix=$p" || echo 000)
+            primary_code=$code
             if [ "$code" != "200" ] && [ -n "$SITE_FALLBACK" ]; then
               echo "part $p answered $code on $SITE, trying $SITE_FALLBACK"
               code=$(curl -sS -m 120 -o "data/$day/$name.json" -w '%{http_code}' \
                 -H "Authorization: Bearer $(jwt)" "$SITE_FALLBACK/api/backup?prefix=$p" || echo 000)
+            fi
+            if [ "$p" = "friends/" ] && [ "$primary_code" = "400" ] && [ "$code" = "400" ] &&
+              jq -e '.error == "bad_prefix"' "data/$day/$name.json" > /dev/null; then
+              echo "Friends backups are unavailable on this server version"
+              rm -f "data/$day/$name.json"
+              continue
             fi
             if [ "$code" != "200" ]; then echo "part $p answered $code"; exit 1; fi
           done

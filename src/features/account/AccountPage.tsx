@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { repos } from '../../db/repos';
+import { friendInvite, friendsUrl } from '../friends/invite';
 import { ru } from '../../i18n/ru';
 import {
   ACCOUNT,
@@ -70,7 +71,8 @@ export default function AccountPage() {
     await refreshSharedAi(repos);
     setBusy(false);
     if (!s.ok) toast({ text: t.syncErrors[s.reason] });
-    navigate('/', { replace: true });
+    const invitation = friendInvite(params);
+    navigate(invitation ? friendsUrl(invitation) : '/', { replace: true });
   }
 
   async function submit() {
