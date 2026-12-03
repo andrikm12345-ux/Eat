@@ -10,6 +10,7 @@ import { useReview } from '../../state/review';
 import { toast } from '../../state/ui';
 import { Page } from '../../ui/Page';
 import { useAddTarget } from '../add/addTarget';
+import { ShareItemButton } from '../friends/ShareItemButton';
 import styles from '../add/add.module.css';
 import { EmptyState, Loading } from '../../ui/states';
 
@@ -51,6 +52,7 @@ export default function TemplatesPage({ pick = false }: { pick?: boolean }) {
                     </span>
                   </span>
                 </button>
+                {!pick && <ShareItemButton source={{ kind: 'template', record: tpl }} />}
                 {!pick && (
                   <button
                     type="button"

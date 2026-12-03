@@ -57,6 +57,11 @@ export const IconClose = (p: IconProps) => (
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
+export const IconSend = (p: IconProps) => (
+  <svg {...base} {...p}>
+    <path d="m21 3-7 18-4-7-7-4 18-7ZM10 14 21 3" />
+  </svg>
+);
 
 const mk = (paths: ReactNode) =>
   function Icon(p: IconProps) {

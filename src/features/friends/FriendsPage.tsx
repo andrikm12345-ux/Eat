@@ -4,6 +4,7 @@ import { useSearchParams } from 'react-router';
 import { repos } from '../../db/repos';
 import { toLocalDate } from '../../domain/dates';
 import { ru } from '../../i18n/ru';
+import { ACCOUNT } from '../../services/account';
 import { friendsRequest, shareableMilestones } from '../../services/friends';
 import { toast } from '../../state/ui';
 import { IconCopy, IconFriends, IconPulse, IconSpark, IconTrash, IconTrophy } from '../../ui/icons';
@@ -12,7 +13,8 @@ import { Page } from '../../ui/Page';
 import { Loading } from '../../ui/states';
 import styles from './FriendsPage.module.css';
 import { friendInvite, friendsUrl } from './invite';
-import { friendPostKey, markFriendsSeen } from './seen';
+import { ReceivedItems } from './ReceivedItems';
+import { friendPostKey, friendShareKey, markFriendsSeen, type SeenFriendsPosts } from './seen';
 import type { Contact, FeedPost, FriendsAction } from './types';
 import { friendErrorText, useFriendsFeed } from './useFriendsFeed';
 
@@ -25,28 +27,47 @@ export default function FriendsPage() {
   const [params] = useSearchParams();
   const invitation = friendInvite(params) ?? '';
   const { session, data, error: feedError, refresh } = useFriendsFeed();
-  const [tab, setTab] = useState<'feed' | 'people'>(
-    invitation || params.get('view') === 'people' ? 'people' : 'feed',
+  const requestedView = params.get('view');
+  const [tab, setTab] = useState<'feed' | 'people' | 'received'>(
+    invitation || requestedView === 'people'
+      ? 'people'
+      : requestedView === 'received'
+        ? 'received'
+        : 'feed',
   );
   const [login, setLogin] = useState(invitation);
   const [actionError, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const today = toLocalDate(new Date());
   const available = useLiveQuery(() => shareableMilestones(repos, today), [today]);
+  const seen = useLiveQuery(
+    () => repos.settings.get<SeenFriendsPosts | null>(ACCOUNT.friendsSeen, null),
+    [],
+  );
   const account = session?.login;
   const error = actionError || feedError;
   const contacts = data?.contacts ?? [];
   const incoming = contacts.filter((contact) => contact.status === 'incoming');
   const accepted = contacts.filter((contact) => contact.status === 'accepted');
   const outgoing = contacts.filter((contact) => contact.status === 'outgoing');
+  const seenIds = new Set(seen?.login === account ? seen?.ids : []);
+  const unreadShares =
+    seen !== undefined && data?.shares?.some((share) => !seenIds.has(friendShareKey(share)));
   const unshared = available?.filter(
     (milestone) =>
       !data?.posts.some((p) => p.mine && p.date === today && p.milestone === milestone),
   );
 
   useEffect(() => {
-    if (tab === 'feed' && session && data && document.visibilityState === 'visible')
-      void markFriendsSeen(repos, session, data.posts).catch(() => undefined);
+    if (!session || !data || document.visibilityState !== 'visible') return;
+    if (tab === 'feed') {
+      const ids = data.posts.filter((post) => !post.mine).map(friendPostKey);
+      void markFriendsSeen(repos, session, ids).catch(() => undefined);
+    } else if (tab === 'received') {
+      void markFriendsSeen(repos, session, data.shares?.map(friendShareKey) ?? []).catch(
+        () => undefined,
+      );
+    }
   }, [data, session, tab]);
 
   async function act(action: FriendsAction) {
@@ -104,6 +125,14 @@ export default function FriendsPage() {
                 {t.people}
                 {incoming.length > 0 && <span className={styles.count}>{incoming.length}</span>}
               </button>
+              <button
+                type="button"
+                aria-pressed={tab === 'received'}
+                onClick={() => setTab('received')}
+              >
+                {t.received}
+                {unreadShares && <span className={styles.unread} aria-label={t.newShares} />}
+              </button>
             </div>
             {error && (
               <div role="alert">
@@ -111,6 +140,9 @@ export default function FriendsPage() {
               </div>
             )}
             {!data && !error && <Loading />}
+            {tab === 'received' && data && (
+              <ReceivedItems shares={data.shares ?? []} session={session} refresh={refresh} />
+            )}
             {tab === 'feed' && data && (
               <>
                 {accepted.length > 0 && !!unshared?.length && (

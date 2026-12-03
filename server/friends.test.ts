@@ -99,3 +99,68 @@ describe('friends feed', () => {
     );
   });
 });
+
+describe('private shared items', () => {
+  it('delivers a sanitized copy once and only to the selected confirmed friend', async () => {
+    const changes: string[][] = [];
+    const request = setup((ids) => changes.push(ids));
+    const food = {
+      name: 'Творог',
+      per100g: { kcal: 90, protein: 18, fat: 1, carbs: 3 },
+      servings: [],
+    };
+    const share = {
+      action: 'send_share',
+      login: 'boris',
+      requestId: '7bb28a22-f56a-4c5a-bb6d-b7705323e86c',
+      item: { kind: 'food', food: { ...food, store: 'личное поле', price: 150, useCount: 15 } },
+    };
+    await request('anna', { action: 'invite', login: 'boris' });
+    expect((await request('anna', share)).status).toBe(403);
+    await request('boris', { action: 'accept', login: 'anna' });
+    await request('anna', { action: 'invite', login: 'vera' });
+    await request('vera', { action: 'accept', login: 'anna' });
+    const count = changes.length;
+    const responses = await Promise.all([request('anna', share), request('anna', share)]);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    expect(changes.slice(count)).toEqual([[changes[0]?.[1]]]);
+    const { shares } = (await (await request('boris')).json()) as FriendsView;
+    expect(shares).toEqual([
+      {
+        id: expect.stringMatching(/^[a-f0-9]{64}$/),
+        login: 'anna',
+        createdAt: expect.any(Number),
+        item: { kind: 'food', food },
+      },
+    ]);
+    for (const login of ['anna', 'vera']) {
+      expect(await (await request(login)).json()).not.toHaveProperty('shares');
+    }
+    const dismiss = { action: 'dismiss_share', id: shares?.[0]?.id };
+    await request('vera', dismiss);
+    expect(await (await request('boris')).json()).toHaveProperty('shares');
+    await request('boris', dismiss);
+    expect(await (await request('boris')).json()).not.toHaveProperty('shares');
+    await request('boris', { action: 'remove', login: 'anna' });
+    expect((await request('anna', share)).status).toBe(403);
+  });
+
+  it('rejects malformed nutrition and oversized requests', async () => {
+    const request = setup();
+    await request('anna', { action: 'invite', login: 'boris' });
+    await request('boris', { action: 'accept', login: 'anna' });
+    const share = {
+      action: 'send_share',
+      login: 'boris',
+      requestId: '7bb28a22-f56a-4c5a-bb6d-b7705323e86c',
+    };
+    const invalid = await request('anna', {
+      ...share,
+      item: { kind: 'food', food: { name: 'Творог', servings: [], per100g: { kcal: -5 } } },
+    });
+    expect(await invalid.json()).toEqual({ error: 'invalid_share' });
+    const oversized = await request('anna', { ...share, item: 'я'.repeat(17000) });
+    expect(oversized.status).toBe(400);
+    expect(await (await request('boris')).json()).not.toHaveProperty('shares');
+  });
+});

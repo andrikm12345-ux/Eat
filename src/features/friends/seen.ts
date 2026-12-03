@@ -1,5 +1,6 @@
 import type { Repos } from '../../db/repos';
 import { ACCOUNT, getSession } from '../../services/account';
+import type { ReceivedShare } from './sharedItem';
 import type { FeedPost } from './types';
 
 export type SeenFriendsPosts = { login: string; ids: string[] };
@@ -7,12 +8,13 @@ export type SeenFriendsPosts = { login: string; ids: string[] };
 export const friendPostKey = (post: FeedPost) =>
   `${post.login}/${post.date}/${post.milestone}/${post.createdAt}`;
 
+export const friendShareKey = (share: ReceivedShare) => `share/${share.id}`;
+
 export async function markFriendsSeen(
   repos: Repos,
   session: { login: string; token: string },
-  posts: FeedPost[],
+  ids: string[],
 ) {
-  const ids = posts.filter((post) => !post.mine).map(friendPostKey);
   if (!ids.length) return;
   await repos.db.transaction('rw', repos.db.settings, async () => {
     const current = await getSession(repos);
@@ -22,8 +24,7 @@ export async function markFriendsSeen(
     if (ids.every((id) => previous.has(id))) return;
     await repos.settings.set(ACCOUNT.friendsSeen, {
       login: session.login,
-      // The server returns up to 40 posts. Keep a little history across changes to that window.
-      ids: [...new Set([...ids, ...previous])].slice(0, 80),
+      ids: [...new Set([...ids, ...previous])].slice(0, 128),
     });
   });
 }

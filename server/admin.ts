@@ -129,6 +129,7 @@ export async function adminRemoveTestUsers(d: Deps, req: Request): Promise<Respo
       `attempts/${uid}-`,
       `users/${uid}.json`,
       `friends/${uid}.json`,
+      `friends/${uid}-inbox.json`,
       `usage/${uid}/`,
       `search-usage/${uid}/`,
       `ai-jobs/${uid}/`,

@@ -4,7 +4,7 @@ import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { ACCOUNT } from '../../services/account';
 import { IconFriends } from '../../ui/icons';
-import { friendPostKey, type SeenFriendsPosts } from './seen';
+import { friendPostKey, friendShareKey, type SeenFriendsPosts } from './seen';
 import { useFriendsFeed } from './useFriendsFeed';
 import styles from './FriendsShortcut.module.css';
 
@@ -20,11 +20,19 @@ export function FriendsShortcut() {
   const ids = new Set(seen && seen.login === session?.login ? seen.ids : []);
   const unread =
     seen !== undefined && data?.posts.some((post) => !post.mine && !ids.has(friendPostKey(post)));
-  const label = incoming ? t.pendingCount(incoming) : unread ? t.newEvents : t.title;
+  const unreadShare =
+    seen !== undefined && data?.shares?.some((share) => !ids.has(friendShareKey(share)));
+  const label = incoming
+    ? t.pendingCount(incoming)
+    : unreadShare
+      ? t.newShares
+      : unread
+        ? t.newEvents
+        : t.title;
 
   return (
     <Link
-      to={incoming ? '/friends?view=people' : '/friends'}
+      to={incoming ? '/friends?view=people' : unreadShare ? '/friends?view=received' : '/friends'}
       className={styles.shortcut}
       aria-label={label}
       title={label}
@@ -35,7 +43,7 @@ export function FriendsShortcut() {
           {incoming}
         </span>
       ) : (
-        unread && <span aria-hidden="true" className={styles.dot} />
+        (unread || unreadShare) && <span aria-hidden="true" className={styles.dot} />
       )}
     </Link>
   );
