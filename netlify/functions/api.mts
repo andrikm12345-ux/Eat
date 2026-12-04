@@ -14,6 +14,7 @@ import * as register from '../../api/auth/register.js';
 import * as reset from '../../api/auth/reset.js';
 import * as setPassword from '../../api/auth/set-password.js';
 import * as backup from '../../api/backup.js';
+import * as friends from '../../api/friends.js';
 import * as health from '../../api/health.js';
 import * as search from '../../api/search/index.js';
 import * as sync from '../../api/sync.js';
@@ -33,6 +34,7 @@ const routes: Record<string, Methods> = {
   '/api/auth/reset': reset,
   '/api/auth/set-password': setPassword,
   '/api/backup': backup,
+  '/api/friends': friends,
   '/api/health': health,
   '/api/search': search,
   '/api/sync': sync,

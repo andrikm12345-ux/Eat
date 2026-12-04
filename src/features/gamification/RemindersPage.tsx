@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { repos } from '../../db/repos';
 import { SETTINGS } from '../../db/settingsKeys';
 import { ru } from '../../i18n/ru';
+import { android } from '../../services/android';
 import { buildRemindersIcs, shareOrDownload } from '../../services/ics';
 import { toast } from '../../state/ui';
 import { Button, Card, Notice, OptionList, Switch } from '../../ui/kit';
@@ -89,12 +90,12 @@ export default function RemindersPage() {
         <Button
           block
           onClick={async () => {
-            await shareOrDownload(
+            const saved = await shareOrDownload(
               'dnevnik-reminders.ics',
               'text/calendar',
               await buildRemindersIcs(repos),
             );
-            toast({ text: t.downloaded });
+            if (saved !== 'cancelled') toast({ text: t.downloaded });
           }}
         >
           {t.download}
@@ -103,10 +104,16 @@ export default function RemindersPage() {
       <Card title={t.notifyTitle}>
         <Switch
           label={t.notify}
-          hint={t.notifyHint}
+          hint={android ? t.androidNotifyHint : t.notifyHint}
           checked={s.notify}
           onChange={async (v) => {
-            if (v && 'Notification' in window && Notification.permission !== 'granted') {
+            if (v && android) android.allowNotifications();
+            if (
+              v &&
+              !android &&
+              'Notification' in window &&
+              Notification.permission !== 'granted'
+            ) {
               const p = await Notification.requestPermission();
               if (p !== 'granted') {
                 setDenied(true);

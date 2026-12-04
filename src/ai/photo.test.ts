@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { labelToDraft } from '../services/aiFood';
 import { PROMPT_PHOTO } from './prompts';
 import { validatePhoto } from './validators';
 
@@ -32,6 +33,33 @@ describe('combined photo answer', () => {
     expect(m.ok && m.value.kind).toBe('meal');
     const l = validatePhoto({ kind: 'label', label });
     expect(l.ok && l.value.kind).toBe('label');
+  });
+  it('uses the package weight to validate and convert nutrition totals', () => {
+    const packageLabel = {
+      ...label,
+      per: 'serving',
+      per100g: { kcal: 1116.6, protein: 25.8, fat: 70.6, carbs: 94.1 },
+      serving: { label: 'упаковка', grams: 290 },
+    };
+    const result = validatePhoto({ kind: 'label', label: packageLabel });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.kind !== 'label') throw new Error('Expected a package label');
+    expect(labelToDraft(result.value.label).draft.per100g).toEqual({
+      kcal: 385.034,
+      protein: 8.897,
+      fat: 24.345,
+      carbs: 32.448,
+    });
+    expect(validatePhoto({ kind: 'label', label: { ...packageLabel, per: '100g' } }).ok).toBe(
+      false,
+    );
+    expect(
+      validatePhoto({
+        kind: 'label',
+        label: { ...packageLabel, serving: { label: 'порция', grams: 50 } },
+      }).ok,
+    ).toBe(false);
   });
   it('rejects unknown kinds, broken payloads and non-objects with useful paths', () => {
     expect(validatePhoto({ kind: 'recipe' })).toEqual({

@@ -3,22 +3,39 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
+import packageInfo from './package.json' with { type: 'json' };
 
+const { version } = packageInfo;
 const THEME_LIGHT = '#f4f1ec';
 /** Build commit: Netlify gives COMMIT_REF, Vercel VERCEL_GIT_COMMIT_SHA. */
 const COMMIT = process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '';
 
 export default defineConfig(({ mode }) => ({
   define: {
+    __APP_RELEASE__: JSON.stringify(version),
     __APP_VERSION__: JSON.stringify(
-      `${process.env.npm_package_version ?? '0.0.0'}+${new Date().toISOString().slice(0, 10)}${
+      `${version}+${new Date().toISOString().slice(0, 10)}${
         COMMIT ? `.${COMMIT.slice(0, 7)}` : ''
       }`,
     ),
   },
   plugins: [
+    {
+      name: 'validate-cloudflare-build',
+      apply: 'build',
+      configResolved(config) {
+        if (config.mode !== 'cloudflare') return;
+        if (!config.env.VITE_SENTRY_DSN?.trim()) {
+          throw new Error('VITE_SENTRY_DSN is required for the Cloudflare build (Better Stack).');
+        }
+        if (!/^[0-9a-f]{7,40}$/i.test(COMMIT)) {
+          throw new Error('Set COMMIT_REF to the Git commit SHA for the Cloudflare build.');
+        }
+      },
+    },
     react(),
     VitePWA({
+      disable: mode === 'android',
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
@@ -71,6 +88,7 @@ export default defineConfig(({ mode }) => ({
         // Crash reporting is fetched on demand only (online); it is not part of the offline app.
         globIgnores: ['splash/**', 'assets/sentry-*.js'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/apk(?:[/?]|$)/],
         importScripts: ['sw-update.js'],
         cleanupOutdatedCaches: true,
         // A new version activates immediately (an old cached shell must never linger);

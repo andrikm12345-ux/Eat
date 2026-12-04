@@ -4,6 +4,11 @@
   "main": "cloudflare/worker.ts",
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
+  "build": { "command": "npm run build:cloudflare" },
+  "durable_objects": {
+    "bindings": [{ "name": "FRIENDS_LIVE", "class_name": "FriendsLive" }],
+  },
+  "migrations": [{ "tag": "friends-live-v1", "new_sqlite_classes": ["FriendsLive"] }],
   "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application",

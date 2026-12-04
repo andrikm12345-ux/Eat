@@ -7,3 +7,7 @@ coverage
 .DS_Store
 *.tsbuildinfo
 .wrangler
+
+/android/build/
+*.jks
+*.p12

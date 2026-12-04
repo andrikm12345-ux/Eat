@@ -1,3 +1,9 @@
+import { liveQuery } from 'dexie';
+import { toLocalDate } from './domain/dates';
+import { SETTINGS } from './db/settingsKeys';
+import { watchFriends } from './features/friends/live';
+import { getSession } from './services/account';
+import { android } from './services/android';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider } from 'react-router';
@@ -37,6 +43,46 @@ startTdeeSync(repos);
 startAccountSync(repos);
 // Achievements, streak celebrations and the app icon badge.
 startGamificationSync(repos);
+
+if (android) {
+  const native = android;
+  document.documentElement.classList.add('android-app');
+  const blockClipboard = (event: Event) => event.preventDefault();
+  document.addEventListener('copy', blockClipboard, true);
+  document.addEventListener('cut', blockClipboard, true);
+  document.addEventListener(
+    'contextmenu',
+    (event) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest('input, textarea, [contenteditable]'))
+        event.preventDefault();
+    },
+    true,
+  );
+
+  let watchedToken: string | undefined;
+  let stopWatching: (() => void) | undefined;
+  liveQuery(async () => {
+    const session = await getSession(repos);
+    const remind = await repos.settings.get(SETTINGS.notifyWhileOpen.key, false);
+    const weighTime = remind
+      ? await repos.settings.get(SETTINGS.weighTime.key, SETTINGS.weighTime.def)
+      : '';
+    const latest = remind ? (await repos.weights.latest())?.date : undefined;
+    return { session, weighTime, weighedToday: latest === toLocalDate(new Date()) ? latest : '' };
+  }).subscribe({
+    next: ({ session, weighTime, weighedToday }) => {
+      native.syncNotifications(session?.login ?? '', session?.token ?? '', weighTime, weighedToday);
+      if (watchedToken === session?.token) return;
+      stopWatching?.();
+      watchedToken = session?.token;
+      stopWatching = watchedToken
+        ? watchFriends(watchedToken, () => native.refreshFriendNotifications())
+        : undefined;
+    },
+    error: (error: unknown) => console.error('Android notification settings failed', error),
+  });
+}
 
 // A description left unfinished (the app was minimised or reloaded) is finished and announced.
 startDescribeResume(repos, (path) => void router.navigate(path));

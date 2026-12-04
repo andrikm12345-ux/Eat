@@ -5,6 +5,7 @@ import { ru } from '../../i18n/ru';
 import { LinkButton } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { useAddTarget } from '../add/addTarget';
+import { ShareItemButton } from '../friends/ShareItemButton';
 import styles from '../add/add.module.css';
 import { Link } from 'react-router';
 import { EmptyState, Loading } from '../../ui/states';
@@ -32,7 +33,7 @@ export default function RecipesPage({ pick = false }: { pick?: boolean }) {
       {list && list.length > 0 && (
         <ul className={styles.list}>
           {list.map((rc) => (
-            <li key={rc.id} className={styles.row}>
+            <li key={rc.id} className={`${styles.row} ${pick ? '' : styles.rowWithAction}`}>
               <Link
                 className={styles.rowLink}
                 to={pick ? `/add/recipe/${rc.id}${qs}` : `/recipes/${rc.id}/edit`}
@@ -44,6 +45,7 @@ export default function RecipesPage({ pick = false }: { pick?: boolean }) {
                   </span>
                 </span>
               </Link>
+              {!pick && <ShareItemButton source={{ kind: 'recipe', record: rc }} />}
             </li>
           ))}
         </ul>
