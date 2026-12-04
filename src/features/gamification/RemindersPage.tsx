@@ -89,12 +89,12 @@ export default function RemindersPage() {
         <Button
           block
           onClick={async () => {
-            await shareOrDownload(
+            const saved = await shareOrDownload(
               'dnevnik-reminders.ics',
               'text/calendar',
               await buildRemindersIcs(repos),
             );
-            toast({ text: t.downloaded });
+            if (saved !== 'cancelled') toast({ text: t.downloaded });
           }}
         >
           {t.download}

@@ -11,7 +11,7 @@ const COMMIT = process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? ''
 export default defineConfig(({ mode }) => ({
   define: {
     __APP_VERSION__: JSON.stringify(
-      `${process.env.npm_package_version ?? '0.0.0'}+${new Date().toISOString().slice(0, 10)}${
+      `${(mode === 'android' ? process.env.EAT_ANDROID_VERSION : process.env.npm_package_version) ?? '0.0.0'}+${new Date().toISOString().slice(0, 10)}${
         COMMIT ? `.${COMMIT.slice(0, 7)}` : ''
       }`,
     ),
@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => ({
     },
     react(),
     VitePWA({
+      disable: mode === 'android',
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],

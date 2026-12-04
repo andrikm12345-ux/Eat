@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/check-bundle.mjs",
+    "build:android": "tsc -b && vite build --mode android --outDir android/build/web && node scripts/check-bundle.mjs android/build/web",
     "build:cloudflare": "tsc -b && vite build --mode cloudflare && node scripts/check-bundle.mjs",
     "preview": "vite preview",
     "test": "vitest run --coverage",

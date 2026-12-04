@@ -138,7 +138,7 @@ export function AppShell() {
   return (
     <>
       <div className={styles.scrim} aria-hidden="true" />
-      <UpdateBanner />
+      {import.meta.env.MODE !== 'android' && <UpdateBanner />}
       <main className={styles.main}>
         {!MAIN_TABS.has(pathname) && <BackBar />}
         <Suspense

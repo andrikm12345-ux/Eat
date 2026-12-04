@@ -1,3 +1,4 @@
+import { android, copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -58,6 +59,7 @@ function scrollToEntry(id: string | null) {
 }
 
 async function shareDay(text: string) {
+  if (android) return android.shareText(text);
   try {
     if (navigator.share) {
       await navigator.share({ text });
@@ -67,7 +69,7 @@ async function shareDay(text: string) {
     return; // closed by the person
   }
   try {
-    await navigator.clipboard?.writeText(text);
+    if (navigator.clipboard) await copyText(text);
     toast({ text: h.shared });
   } catch {
     /* nothing to do */

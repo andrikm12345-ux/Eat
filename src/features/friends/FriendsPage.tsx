@@ -1,3 +1,4 @@
+import { copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -91,7 +92,7 @@ export default function FriendsPage() {
     if (!account) return;
     const url = new URL(friendsUrl(account), window.location.origin);
     try {
-      await navigator.clipboard.writeText(url.href);
+      await copyText(url.href);
       toast({ text: t.copied });
     } catch {
       setError(t.copyFailed);

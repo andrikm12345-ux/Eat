@@ -30,7 +30,7 @@ export default function DataPage() {
     if (!pending) return;
     setBusy(true);
     try {
-      if (mode === 'replace') await saveBackup(repos, true);
+      if (mode === 'replace' && !(await saveBackup(repos, true))) return;
       const { written } = await importJson(repos, pending, mode);
       toast({ text: t.imported(written) });
       setPending(null);
@@ -60,8 +60,7 @@ export default function DataPage() {
           onClick={async () => {
             setBusy(true);
             try {
-              await saveBackup(repos, photos);
-              toast({ text: t.exported });
+              if (await saveBackup(repos, photos)) toast({ text: t.exported });
             } finally {
               setBusy(false);
             }

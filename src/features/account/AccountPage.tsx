@@ -1,3 +1,4 @@
+import { copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -132,7 +133,7 @@ export default function AccountPage() {
                 block
                 variant="secondary"
                 onClick={() => {
-                  void navigator.clipboard?.writeText(newCode);
+                  void copyText(newCode).catch(() => undefined);
                   setInfo(t.copied);
                 }}
               >
