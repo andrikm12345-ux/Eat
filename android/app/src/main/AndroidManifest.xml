@@ -13,7 +13,7 @@
   <application
     android:allowBackup="false"
     android:icon="@mipmap/ic_launcher"
-    android:label="Eat"
+    android:label="Дневник"
     android:theme="@style/EatTheme"
     android:usesCleartextTraffic="false">
     <activity

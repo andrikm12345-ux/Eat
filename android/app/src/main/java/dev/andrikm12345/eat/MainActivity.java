@@ -264,7 +264,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void copyText(String text) {
             if (text == null || text.length() > 100_000) return;
             runOnUiThread(() -> getSystemService(ClipboardManager.class)
-                    .setPrimaryClip(ClipData.newPlainText("Eat", text)));
+                    .setPrimaryClip(ClipData.newPlainText("Дневник", text)));
         }
 
         @JavascriptInterface public void shareText(String text) {
@@ -318,9 +318,9 @@ public final class MainActivity extends Activity {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
                     if (release == null) {
-                        if (manual) message("Установлена актуальная версия Eat.");
+                        if (manual) message("Установлена актуальная версия «Дневника».");
                     } else {
-                        new AlertDialog.Builder(this).setTitle("Доступно обновление Eat")
+                        new AlertDialog.Builder(this).setTitle("Доступно обновление «Дневника»")
                                 .setMessage("Версия " + release.version)
                                 .setNegativeButton("Позже", null)
                                 .setPositiveButton("Обновить", (dialog, button) -> download(release))
@@ -339,7 +339,7 @@ public final class MainActivity extends Activity {
     private void download(ReleaseUpdater.Release release) {
         if (updating) return;
         updating = true;
-        message("Скачиваем обновление Eat…");
+        message("Скачиваем обновление…");
         background.execute(() -> {
             try {
                 ReleaseUpdater.download(this, release);
@@ -350,7 +350,7 @@ public final class MainActivity extends Activity {
             } catch (Exception ignored) {
                 runOnUiThread(() -> {
                     updating = false;
-                    message("Не удалось скачать обновление Eat.");
+                    message("Не удалось скачать обновление.");
                 });
             }
         });

@@ -143,8 +143,8 @@ IndexedDB через Dexie, схема v1 (`src/db/db.ts`): `profile`, `goals`, 
 
 ## Приложение для Android
 
-Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases) и [по прямой ссылке](https://raw.githubusercontent.com/andrikm12345-ux/Eat/android-releases/Eat.apk).
-Скачайте `Eat.apk` из релиза, откройте файл на Android 9 или новее и подтвердите установку.
+Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases) и [по прямой ссылке](https://raw.githubusercontent.com/andrikm12345-ux/Eat/android-releases/%D0%94%D0%BD%D0%B5%D0%B2%D0%BD%D0%B8%D0%BA.apk).
+Скачайте `Дневник.apk` из релиза, откройте файл на Android 9 или новее и подтвердите установку.
 При первой установке Android может попросить разрешить установку из браузера или файлового менеджера.
 На iPhone продолжает работать версия для Safari и домашнего экрана.
 
@@ -158,7 +158,7 @@ Android попросит подтвердить установку поверх 
 `scripts/build-android.sh`. Веб-версия и APK берут номер релиза из `package.json`.
 Для нового общего релиза обновите номер командой `npm version <версия> --no-git-tag-version`
 и соберите обе версии из одного коммита. Поместите `android/build/Eat.apk` в корень ветки
-`android-releases` как `Eat.apk` и сделайте коммит. Следующим коммитом обновите `latest.json`
+`android-releases` как `Eat.apk` для обновлений и `Дневник.apk` для скачивания по ссылке. Сделайте коммит. Следующим коммитом обновите `latest.json`
 с полями `version` (номер из `package.json`), `commit` (SHA коммита с APK) и `sha256` (контрольная сумма APK).
 Отправьте оба коммита одним пушем, а в релизе с тегом `android-v<версия>` дайте ссылку на APK этого коммита.
 Следующие версии используют тот же ключ с
