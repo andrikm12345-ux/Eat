@@ -1,3 +1,4 @@
+import { android } from '../services/android';
 import { useEffect } from 'react';
 import { toLocalDate } from '../domain/dates';
 import { repos } from '../db/repos';
@@ -10,7 +11,7 @@ import { ru } from '../i18n/ru';
  */
 export function useOpenNotifications() {
   useEffect(() => {
-    if (!('Notification' in window)) return;
+    if (android || !('Notification' in window)) return;
     const check = async () => {
       const on = await repos.settings.get(
         SETTINGS.notifyWhileOpen.key,

@@ -1,4 +1,4 @@
-import { copyText } from '../../services/android';
+import { android, copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -228,9 +228,11 @@ export default function FriendsPage() {
                   </form>
                   <div className={styles.invite}>
                     <span>{t.yours(account ?? '')}</span>
-                    <Button variant="text" onClick={() => void copyInvite()}>
-                      <IconCopy width={16} height={16} /> {t.copy}
-                    </Button>
+                    {!android && (
+                      <Button variant="text" onClick={() => void copyInvite()}>
+                        <IconCopy width={16} height={16} /> {t.copy}
+                      </Button>
+                    )}
                   </div>
                 </Card>
                 {incoming.length > 0 && (

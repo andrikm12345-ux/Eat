@@ -59,7 +59,6 @@ function scrollToEntry(id: string | null) {
 }
 
 async function shareDay(text: string) {
-  if (android) return android.shareText(text);
   try {
     if (navigator.share) {
       await navigator.share({ text });
@@ -245,7 +244,7 @@ export function DayHero({
         )}
       </p>
 
-      {done ? (
+      {done && !android ? (
         <button type="button" className={styles.cta} onClick={share}>
           {h.share}
           <small>{h.shareSub}</small>

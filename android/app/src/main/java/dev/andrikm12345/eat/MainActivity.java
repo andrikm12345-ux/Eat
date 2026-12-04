@@ -5,17 +5,22 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
+import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.WindowInsets;
+import android.view.ActionMode;
+import android.view.KeyEvent;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -26,6 +31,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -43,7 +51,9 @@ public final class MainActivity extends Activity {
     private static final int CAMERA_PERMISSION = 3;
     private static final int CREATE_DOCUMENT = 4;
     private static final int INSTALL_PERMISSION = 5;
-    private static final long DAY_MS = 24 * 60 * 60 * 1000L;
+    private static final int NOTIFICATION_PERMISSION = 6;
+    private static final long UPDATE_INTERVAL_MS = 2 * 60 * 1000L;
+    private static final long UPDATE_MIN_GAP_MS = 30 * 1000L;
     private static final int MAX_EXPORT_BASE64 = 48 * 1024 * 1024;
 
     private final ExecutorService background = Executors.newSingleThreadExecutor();
@@ -53,6 +63,20 @@ public final class MainActivity extends Activity {
     private String exportData;
     private String exportId;
     private boolean updating;
+    private boolean foreground;
+    private boolean notificationsAllowed;
+    private long lastUpdateCheck;
+    private AlertDialog updateDialog;
+    private ReleaseUpdater.Release requiredRelease;
+    private Button updateButton;
+    private TextView updateStatus;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable periodicUpdate = new Runnable() {
+        @Override public void run() {
+            checkUpdates(false);
+            if (foreground) handler.postDelayed(this, UPDATE_INTERVAL_MS);
+        }
+    };
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -70,10 +94,16 @@ public final class MainActivity extends Activity {
             });
         }
 
+        AndroidNotifications.setup(this);
         web = new WebView(this);
+        web.setOnKeyListener((view, code, event) -> code == KeyEvent.KEYCODE_COPY || code == KeyEvent.KEYCODE_CUT
+                || ((event.isCtrlPressed() || event.isMetaPressed())
+                && (code == KeyEvent.KEYCODE_C || code == KeyEvent.KEYCODE_X)));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setDisabledActionModeMenuItems(WebSettings.MENU_ITEM_SHARE
+                | WebSettings.MENU_ITEM_WEB_SEARCH | WebSettings.MENU_ITEM_PROCESS_TEXT);
         settings.setAllowFileAccess(false);
         // System picker grants access to content:// photos and documents selected by the user.
         settings.setAllowContentAccess(true);
@@ -83,7 +113,25 @@ public final class MainActivity extends Activity {
         web.setWebChromeClient(new Chrome());
         content.addView(web, new FrameLayout.LayoutParams(-1, -1));
         setContentView(content);
-        if (saved == null || web.restoreState(saved) == null) web.loadUrl(LocalWeb.ORIGIN + "/");
+        if (saved == null || web.restoreState(saved) == null) openScreen(getIntent());
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent.hasExtra(AndroidNotifications.ROUTE)) openScreen(intent);
+    }
+
+    private void openScreen(Intent intent) {
+        String route = intent.getStringExtra(AndroidNotifications.ROUTE);
+        if (!Arrays.asList("/friends?view=people", "/friends?view=received", "/progress").contains(route)) route = "/";
+        web.loadUrl(LocalWeb.ORIGIN + route);
+    }
+
+    @Override public void onActionModeStarted(ActionMode mode) {
+        super.onActionModeStarted(mode);
+        mode.getMenu().removeItem(android.R.id.copy);
+        mode.getMenu().removeItem(android.R.id.cut);
+        mode.getMenu().removeItem(android.R.id.shareText);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -93,11 +141,23 @@ public final class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        foreground = true;
+        boolean allowed = AndroidNotifications.allowed(this);
+        if (allowed != notificationsAllowed) {
+            notificationsAllowed = allowed;
+            AndroidNotifications.reschedule(this);
+            FriendNotificationJob.refreshNow(this);
+        }
         if (web != null) web.onResume();
+        if (requiredRelease != null) showRequiredUpdate();
         checkUpdates(false);
+        handler.removeCallbacks(periodicUpdate);
+        handler.postDelayed(periodicUpdate, UPDATE_INTERVAL_MS);
     }
 
     @Override protected void onPause() {
+        foreground = false;
+        handler.removeCallbacks(periodicUpdate);
         if (web != null) web.onPause();
         super.onPause();
     }
@@ -108,6 +168,8 @@ public final class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        handler.removeCallbacks(periodicUpdate);
+        if (updateDialog != null) updateDialog.dismiss();
         if (cameraRequest != null) cameraRequest.deny();
         finishPicker(null);
         background.shutdownNow();
@@ -203,6 +265,11 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
+        if (code == NOTIFICATION_PERMISSION) {
+            AndroidNotifications.reschedule(this);
+            FriendNotificationJob.refreshNow(this);
+            return;
+        }
         if (code != CAMERA_PERMISSION) return;
         boolean granted = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
         if (cameraRequest != null) {
@@ -235,7 +302,7 @@ public final class MainActivity extends Activity {
         }
         if (code == INSTALL_PERMISSION) {
             if (getPackageManager().canRequestPackageInstalls()) install();
-            else message("Android не разрешил установку обновления.");
+            else setUpdateStatus("Разрешите установку в настройках Android и попробуйте снова.");
         }
     }
 
@@ -261,16 +328,21 @@ public final class MainActivity extends Activity {
     private final class AndroidActions {
         @JavascriptInterface public void checkForUpdates() { runOnUiThread(() -> checkUpdates(true)); }
 
-        @JavascriptInterface public void copyText(String text) {
-            if (text == null || text.length() > 100_000) return;
-            runOnUiThread(() -> getSystemService(ClipboardManager.class)
-                    .setPrimaryClip(ClipData.newPlainText("Дневник", text)));
+        @JavascriptInterface public void syncNotifications(String login, String token, String time, String weighedToday) {
+            if (login == null || token == null || time == null || weighedToday == null
+                    || login.length() > 32 || token.length() > 1024 || time.length() > 5 || weighedToday.length() > 10) return;
+            runOnUiThread(() -> {
+                AndroidNotifications.sync(MainActivity.this, login, token, time, weighedToday);
+                if (!token.isEmpty() && !updating) MainActivity.this.allowNotifications(false);
+            });
         }
 
-        @JavascriptInterface public void shareText(String text) {
-            if (text == null || text.length() > 100_000) return;
-            runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-                    .setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null)));
+        @JavascriptInterface public void refreshFriendNotifications() {
+            FriendNotificationJob.refreshNow(MainActivity.this);
+        }
+
+        @JavascriptInterface public void allowNotifications() {
+            runOnUiThread(() -> MainActivity.this.allowNotifications(true));
         }
 
         @JavascriptInterface public void saveDocument(String id, String name, String mime, String base64) {
@@ -300,31 +372,44 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private void allowNotifications(boolean manual) {
+        if (AndroidNotifications.allowed(this)) return;
+        android.content.SharedPreferences prefs = AndroidNotifications.state(this);
+        boolean asked = prefs.getBoolean("permissionAsked", false);
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                && (!asked || (manual && shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)))) {
+            if (!foreground || requiredRelease != null) return;
+            prefs.edit().putBoolean("permissionAsked", true).apply();
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, NOTIFICATION_PERMISSION);
+        } else if (manual) {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
+    }
+
     private void checkUpdates(boolean manual) {
-        if (updating) {
-            if (manual) message("Проверка или загрузка уже идёт.");
+        if (updating) return;
+        if (requiredRelease != null) {
+            showRequiredUpdate();
             return;
         }
-        long now = System.currentTimeMillis();
-        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
-        if (!manual && now - prefs.getLong("checkedAt", 0) < DAY_MS) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!manual && lastUpdateCheck != 0 && now - lastUpdateCheck < UPDATE_MIN_GAP_MS) return;
+        lastUpdateCheck = now;
         updating = true;
         background.execute(() -> {
             try {
                 int code = (int) getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
                 ReleaseUpdater.Release release = ReleaseUpdater.check(code);
-                prefs.edit().putLong("checkedAt", now).apply();
                 runOnUiThread(() -> {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
                     if (release == null) {
                         if (manual) message("Установлена актуальная версия «Дневника».");
+                        else if (!AndroidNotifications.state(this).getString("token", "").isEmpty()) allowNotifications(false);
                     } else {
-                        new AlertDialog.Builder(this).setTitle("Доступно обновление «Дневника»")
-                                .setMessage("Версия " + release.version)
-                                .setNegativeButton("Позже", null)
-                                .setPositiveButton("Обновить", (dialog, button) -> download(release))
-                                .show();
+                        requiredRelease = release;
+                        showRequiredUpdate();
                     }
                 });
             } catch (Exception ignored) {
@@ -336,21 +421,59 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private void showRequiredUpdate() {
+        if (!foreground || isFinishing() || isDestroyed() || requiredRelease == null
+                || (updateDialog != null && updateDialog.isShowing())) return;
+        int margin = Math.round(24 * getResources().getDisplayMetrics().density);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(margin, margin / 2, margin, margin / 2);
+        updateStatus = new TextView(this);
+        updateStatus.setTextSize(16);
+        updateStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        setUpdateStatus("Обновите приложение, чтобы продолжить.");
+        panel.addView(updateStatus);
+        updateButton = new Button(this);
+        updateButton.setText("Обновить");
+        updateButton.setAllCaps(false);
+        updateButton.setTextColor(0xff142418);
+        updateButton.setBackgroundTintList(ColorStateList.valueOf(0xff95cd64));
+        updateButton.setOnClickListener(view -> download(requiredRelease));
+        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, -2);
+        button.topMargin = margin / 2;
+        panel.addView(updateButton, button);
+        updateDialog = new AlertDialog.Builder(this).setTitle("Доступно обновление")
+                .setView(panel).setCancelable(false).create();
+        updateDialog.setCanceledOnTouchOutside(false);
+        updateDialog.show();
+    }
+
+    private void setUpdateStatus(String status) {
+        if (updateStatus != null && requiredRelease != null)
+            updateStatus.setText("Версия " + requiredRelease.version + "\n\n" + status);
+    }
+
     private void download(ReleaseUpdater.Release release) {
-        if (updating) return;
+        if (updating || release == null) return;
         updating = true;
-        message("Скачиваем обновление…");
+        updateButton.setEnabled(false);
+        setUpdateStatus("Скачиваем обновление…");
         background.execute(() -> {
             try {
                 ReleaseUpdater.download(this, release);
                 runOnUiThread(() -> {
                     updating = false;
-                    if (!isFinishing() && !isDestroyed()) install();
+                    if (isFinishing() || isDestroyed()) return;
+                    updateButton.setEnabled(true);
+                    setUpdateStatus("Подтвердите установку в Android.");
+                    install();
                 });
             } catch (Exception ignored) {
                 runOnUiThread(() -> {
                     updating = false;
-                    message("Не удалось скачать обновление.");
+                    if (isFinishing() || isDestroyed()) return;
+                    updateButton.setEnabled(true);
+                    setUpdateStatus("Не удалось скачать обновление. Проверьте интернет и попробуйте снова.");
                 });
             }
         });
@@ -368,7 +491,7 @@ public final class MainActivity extends Activity {
             installer.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(installer);
         } catch (ActivityNotFoundException ignored) {
-            message("Не удалось открыть установку Android.");
+            setUpdateStatus("Не удалось открыть установку Android. Попробуйте ещё раз.");
         }
     }
 

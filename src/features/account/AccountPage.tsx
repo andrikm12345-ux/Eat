@@ -1,4 +1,4 @@
-import { copyText } from '../../services/android';
+import { android, copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -129,16 +129,18 @@ export default function AccountPage() {
               >
                 {newCode}
               </p>
-              <Button
-                block
-                variant="secondary"
-                onClick={() => {
-                  void copyText(newCode).catch(() => undefined);
-                  setInfo(t.copied);
-                }}
-              >
-                {t.copy}
-              </Button>
+              {!android && (
+                <Button
+                  block
+                  variant="secondary"
+                  onClick={() => {
+                    void copyText(newCode).catch(() => undefined);
+                    setInfo(t.copied);
+                  }}
+                >
+                  {t.copy}
+                </Button>
+              )}
             </Card>
             {info && <Notice tone="info">{info}</Notice>}
             <Button

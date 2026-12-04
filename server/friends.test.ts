@@ -22,11 +22,11 @@ function setup(onChange?: (ids: string[]) => void) {
   for (const login of ['anna', 'boris', 'vera']) {
     files.set(`creds/${id(login)}.json`, JSON.stringify({ salt: 'salt', hash: 'hash' }));
   }
-  return async (login: string, body?: object, claimedLogin = login) => {
+  return async (login: string, body?: object, claimedLogin = login, query = '') => {
     now++;
     return friends(
       d,
-      new Request('https://eat.example/api/friends', {
+      new Request('https://eat.example/api/friends' + query, {
         method: body ? 'POST' : 'GET',
         headers: {
           authorization: `Bearer ${createSession(d.secret, id(login), now)}`,
@@ -163,4 +163,33 @@ describe('private shared items', () => {
     expect(oversized.status).toBe(400);
     expect(await (await request('boris')).json()).not.toHaveProperty('shares');
   });
+});
+
+it('returns mobile notification types only to the authenticated recipient', async () => {
+  const request = setup();
+  const read = (login: string) => request(login, undefined, login, '?notifications=1');
+  await request('anna', { action: 'invite', login: 'boris' });
+  expect(await (await read('boris')).json()).toEqual({
+    notifications: [{ id: expect.stringMatching(/^invite\/anna\//), kind: 'invite' }],
+  });
+  await request('boris', { action: 'accept', login: 'anna' });
+  await request('anna', {
+    action: 'send_share',
+    login: 'boris',
+    requestId: '7bb28a22-f56a-4c5a-bb6d-b7705323e86c',
+    item: {
+      kind: 'food',
+      food: {
+        name: 'Творог',
+        per100g: { kcal: 90, protein: 18, fat: 1, carbs: 3 },
+        servings: [],
+      },
+    },
+  });
+  expect(await (await read('boris')).json()).toEqual({
+    notifications: [{ id: expect.stringMatching(/^share\/[a-f0-9]{64}$/), kind: 'food' }],
+  });
+  expect(await (await read('anna')).json()).toEqual({ notifications: [] });
+  expect(await (await read('vera')).json()).toEqual({ notifications: [] });
+  expect((await request('vera', undefined, 'boris', '?notifications=1')).status).toBe(401);
 });

@@ -1,7 +1,8 @@
 type AndroidBridge = {
   checkForUpdates(): void;
-  copyText(text: string): void;
-  shareText(text: string): void;
+  syncNotifications(login: string, token: string, weighTime: string, weighedToday: string): void;
+  refreshFriendNotifications(): void;
+  allowNotifications(): void;
   saveDocument(id: string, name: string, mime: string, base64: string): void;
 };
 
@@ -11,8 +12,7 @@ export const android =
     : undefined;
 
 export async function copyText(text: string) {
-  if (android) android.copyText(text);
-  else await navigator.clipboard.writeText(text);
+  if (!android) await navigator.clipboard.writeText(text);
 }
 
 export async function saveAndroidDocument(

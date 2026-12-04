@@ -82,7 +82,18 @@ export async function friends(
   const store = d.store;
   if (!store.compareAndSet) return json({ error: 'unavailable' }, 503);
   const mine = pathFor(id);
-  if (req.method === 'GET') return view(d, id, login, parse(await store.get(mine)));
+  if (req.method === 'GET') {
+    const profile = parse(await store.get(mine));
+    if (new URL(req.url).searchParams.get('notifications') === '1') {
+      const notifications = Object.values(profile.contacts)
+        .filter(({ status }) => status === 'incoming')
+        .map(({ login, since }) => ({ id: `invite/${login}/${since}`, kind: 'invite' }));
+      const inbox = recentShares(await store.get(inboxFor(id)), d.now());
+      notifications.push(...inbox.map(({ id, item }) => ({ id: `share/${id}`, kind: item.kind })));
+      return json({ notifications });
+    }
+    return view(d, id, login, profile);
+  }
 
   const body = await readJson(req, 32 * 1024);
   if (!body) return json({ error: 'bad_request' }, 400);
