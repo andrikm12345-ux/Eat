@@ -96,6 +96,11 @@ public final class MainActivity extends Activity {
 
         AndroidNotifications.setup(this);
         web = new WebView(this);
+        // Consume link previews and other long-press menus. Editable fields still support Paste.
+        web.setOnLongClickListener(view -> {
+            WebView.HitTestResult hit = web.getHitTestResult();
+            return hit == null || hit.getType() != WebView.HitTestResult.EDIT_TEXT_TYPE;
+        });
         web.setOnKeyListener((view, code, event) -> code == KeyEvent.KEYCODE_COPY || code == KeyEvent.KEYCODE_CUT
                 || ((event.isCtrlPressed() || event.isMetaPressed())
                 && (code == KeyEvent.KEYCODE_C || code == KeyEvent.KEYCODE_X)));

@@ -50,6 +50,15 @@ if (android) {
   const blockClipboard = (event: Event) => event.preventDefault();
   document.addEventListener('copy', blockClipboard, true);
   document.addEventListener('cut', blockClipboard, true);
+  document.addEventListener(
+    'contextmenu',
+    (event) => {
+      const target = event.target;
+      if (target instanceof Element && !target.closest('input, textarea, [contenteditable]'))
+        event.preventDefault();
+    },
+    true,
+  );
 
   let watchedToken: string | undefined;
   let stopWatching: (() => void) | undefined;
