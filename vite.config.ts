@@ -88,6 +88,7 @@ export default defineConfig(({ mode }) => ({
         // Crash reporting is fetched on demand only (online); it is not part of the offline app.
         globIgnores: ['splash/**', 'assets/sentry-*.js'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/apk(?:[/?]|$)/],
         importScripts: ['sw-update.js'],
         cleanupOutdatedCaches: true,
         // A new version activates immediately (an old cached shell must never linger);

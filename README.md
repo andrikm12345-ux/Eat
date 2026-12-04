@@ -143,7 +143,7 @@ IndexedDB через Dexie, схема v1 (`src/db/db.ts`): `profile`, `goals`, 
 
 ## Приложение для Android
 
-Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases) и [по прямой ссылке](https://raw.githubusercontent.com/andrikm12345-ux/Eat/android-releases/%D0%94%D0%BD%D0%B5%D0%B2%D0%BD%D0%B8%D0%BA.apk).
+Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases) и [по прямой ссылке](https://eat.andrikm12345.workers.dev/apk).
 Скачайте `Дневник.apk` из релиза, откройте файл на Android 9 или новее и подтвердите установку.
 При первой установке Android может попросить разрешить установку из браузера или файлового менеджера.
 На iPhone продолжает работать версия для Safari и домашнего экрана.
