@@ -2,13 +2,11 @@ package dev.andrikm12345.eat;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.content.res.ColorStateList;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,9 +29,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -66,10 +61,8 @@ public final class MainActivity extends Activity {
     private boolean foreground;
     private boolean notificationsAllowed;
     private long lastUpdateCheck;
-    private AlertDialog updateDialog;
+    private RequiredUpdateDialog updateDialog;
     private ReleaseUpdater.Release requiredRelease;
-    private Button updateButton;
-    private TextView updateStatus;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable periodicUpdate = new Runnable() {
         @Override public void run() {
@@ -429,39 +422,18 @@ public final class MainActivity extends Activity {
     private void showRequiredUpdate() {
         if (!foreground || isFinishing() || isDestroyed() || requiredRelease == null
                 || (updateDialog != null && updateDialog.isShowing())) return;
-        int margin = Math.round(24 * getResources().getDisplayMetrics().density);
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(margin, margin / 2, margin, margin / 2);
-        updateStatus = new TextView(this);
-        updateStatus.setTextSize(16);
-        updateStatus.setAccessibilityLiveRegion(android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        setUpdateStatus("Обновите приложение, чтобы продолжить.");
-        panel.addView(updateStatus);
-        updateButton = new Button(this);
-        updateButton.setText("Обновить");
-        updateButton.setAllCaps(false);
-        updateButton.setTextColor(0xff142418);
-        updateButton.setBackgroundTintList(ColorStateList.valueOf(0xff95cd64));
-        updateButton.setOnClickListener(view -> download(requiredRelease));
-        LinearLayout.LayoutParams button = new LinearLayout.LayoutParams(-1, -2);
-        button.topMargin = margin / 2;
-        panel.addView(updateButton, button);
-        updateDialog = new AlertDialog.Builder(this).setTitle("Доступно обновление")
-                .setView(panel).setCancelable(false).create();
-        updateDialog.setCanceledOnTouchOutside(false);
+        updateDialog = new RequiredUpdateDialog(this, requiredRelease.version, () -> download(requiredRelease));
         updateDialog.show();
     }
 
     private void setUpdateStatus(String status) {
-        if (updateStatus != null && requiredRelease != null)
-            updateStatus.setText("Версия " + requiredRelease.version + "\n\n" + status);
+        if (updateDialog != null) updateDialog.setStatus(status);
     }
 
     private void download(ReleaseUpdater.Release release) {
         if (updating || release == null) return;
         updating = true;
-        updateButton.setEnabled(false);
+        updateDialog.setDownloadInProgress(true);
         setUpdateStatus("Скачиваем обновление…");
         background.execute(() -> {
             try {
@@ -469,7 +441,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
-                    updateButton.setEnabled(true);
+                    updateDialog.setDownloadInProgress(false);
                     setUpdateStatus("Подтвердите установку в Android.");
                     install();
                 });
@@ -477,7 +449,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
-                    updateButton.setEnabled(true);
+                    updateDialog.setDownloadInProgress(false);
                     setUpdateStatus("Не удалось скачать обновление. Проверьте интернет и попробуйте снова.");
                 });
             }
