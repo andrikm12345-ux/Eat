@@ -3,7 +3,12 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-version="${1:?Usage: scripts/build-android.sh MAJOR.MINOR.PATCH [OUTPUT.apk]}"
+release=$(node -p "require('./package.json').version")
+version="${1:-$release}"
+if [[ "$version" != "$release" ]]; then
+  echo "Версия APK должна совпадать с версией Eat в package.json ($release)." >&2
+  exit 1
+fi
 if [[ ! "$version" =~ ^[1-9][0-9]{0,2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
   echo 'Expected a version such as 1.0.0.' >&2
   exit 1
@@ -29,7 +34,7 @@ trap 'rm -rf -- "$build"' EXIT
 app=android/app/src/main
 mkdir -p "$build/assets/web" "$build/classes" "$build/dex" "$build/res/mipmap" "$(dirname "$output")"
 
-EAT_ANDROID_VERSION="$version" COMMIT_REF="${COMMIT_REF:-$(git rev-parse HEAD)}" npm run build:android
+COMMIT_REF="${COMMIT_REF:-$(git rev-parse HEAD)}" npm run build:android
 cp -R android/build/web/. "$build/assets/web/"
 cp -R "$app/res/." "$build/res/"
 cp public/icons/icon-192.png "$build/res/mipmap/ic_launcher.png"

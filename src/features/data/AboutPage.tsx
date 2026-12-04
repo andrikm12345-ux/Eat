@@ -14,7 +14,7 @@ export default function AboutPage() {
     <Page title={t.title}>
       <Card>
         <p>{t.text}</p>
-        <p className={styles.muted}>{t.version(__APP_VERSION__)}</p>
+        <p className={styles.muted}>{t.version(__APP_RELEASE__)}</p>
         <p className={styles.muted}>{t.data}</p>
       </Card>
       {android ? (

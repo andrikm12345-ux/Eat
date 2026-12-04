@@ -155,10 +155,12 @@ Android попросит подтвердить установку поверх 
 
 Для выпуска нужны Node.js, JDK 17+, Android SDK Platform 35 и Build Tools 35.0.0. Укажите
 `ANDROID_SDK_ROOT`, `EAT_ANDROID_KEYSTORE` и `EAT_ANDROID_PASSWORD_FILE`, затем выполните
-`scripts/build-android.sh 1.0.0`. Поместите `android/build/Eat.apk` в корень ветки
+`scripts/build-android.sh`. Веб-версия и APK берут номер релиза из `package.json`.
+Для нового общего релиза обновите номер командой `npm version <версия> --no-git-tag-version`
+и соберите обе версии из одного коммита. Поместите `android/build/Eat.apk` в корень ветки
 `android-releases` как `Eat.apk` и сделайте коммит. Следующим коммитом обновите `latest.json`
-с полями `version` (например, `1.0.0`), `commit` (SHA коммита с APK) и `sha256` (контрольная сумма APK).
-Отправьте оба коммита одним пушем, а в релизе `android-v1.0.0` дайте ссылку на APK этого коммита.
+с полями `version` (номер из `package.json`), `commit` (SHA коммита с APK) и `sha256` (контрольная сумма APK).
+Отправьте оба коммита одним пушем, а в релизе с тегом `android-v<версия>` дайте ссылку на APK этого коммита.
 Следующие версии используют тот же ключ с
 псевдонимом `eat-release` и больший номер версии. Ключ и пароль хранятся отдельно от репозитория.
 

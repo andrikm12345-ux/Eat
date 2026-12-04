@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
+import { version } from './package.json';
 
 const THEME_LIGHT = '#f4f1ec';
 /** Build commit: Netlify gives COMMIT_REF, Vercel VERCEL_GIT_COMMIT_SHA. */
@@ -10,8 +11,9 @@ const COMMIT = process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? ''
 
 export default defineConfig(({ mode }) => ({
   define: {
+    __APP_RELEASE__: JSON.stringify(version),
     __APP_VERSION__: JSON.stringify(
-      `${(mode === 'android' ? process.env.EAT_ANDROID_VERSION : process.env.npm_package_version) ?? '0.0.0'}+${new Date().toISOString().slice(0, 10)}${
+      `${version}+${new Date().toISOString().slice(0, 10)}${
         COMMIT ? `.${COMMIT.slice(0, 7)}` : ''
       }`,
     ),
