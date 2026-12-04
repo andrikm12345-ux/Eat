@@ -2,7 +2,6 @@ package dev.andrikm12345.eat;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
-import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -19,9 +18,8 @@ import java.util.Locale;
 import javax.net.ssl.HttpsURLConnection;
 
 final class ReleaseUpdater {
-    private static final String REPOSITORY = "andrikm12345-ux/Eat";
-    private static final String RELEASES = "https://api.github.com/repos/" + REPOSITORY + "/releases?per_page=25";
-    private static final String DOWNLOADS = "https://github.com/" + REPOSITORY + "/releases/download/";
+    private static final String DOWNLOADS = "https://raw.githubusercontent.com/andrikm12345-ux/Eat/";
+    private static final String MANIFEST = DOWNLOADS + "android-releases/latest.json";
     private static final int MAX_APK_BYTES = 50 * 1024 * 1024;
 
     static final class Release {
@@ -54,38 +52,25 @@ final class ReleaseUpdater {
     }
 
     static Release check(int installed) throws Exception {
-        HttpsURLConnection connection = connect(RELEASES);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
-        JSONArray releases;
+        HttpsURLConnection connection = connect(MANIFEST);
+        connection.setRequestProperty("Cache-Control", "no-cache");
+        JSONObject manifest;
         try (InputStream stream = connection.getInputStream();
              ByteArrayOutputStream data = new ByteArrayOutputStream()) {
-            copy(stream, data, 1024 * 1024);
-            releases = new JSONArray(new String(data.toByteArray(), StandardCharsets.UTF_8));
+            copy(stream, data, 4096);
+            manifest = new JSONObject(new String(data.toByteArray(), StandardCharsets.UTF_8));
         } finally {
             connection.disconnect();
         }
-        Release latest = null;
-        for (int i = 0; i < releases.length(); i++) {
-            JSONObject release = releases.getJSONObject(i);
-            if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue;
-            String tag = release.optString("tag_name");
-            if (!tag.startsWith("android-v")) continue;
-            String version = tag.substring("android-v".length());
-            int code = versionCode(version);
-            if (code <= installed || (latest != null && code <= latest.code)) continue;
-            JSONArray assets = release.getJSONArray("assets");
-            for (int j = 0; j < assets.length(); j++) {
-                JSONObject asset = assets.getJSONObject(j);
-                String url = DOWNLOADS + tag + "/Eat.apk";
-                String digest = asset.optString("digest");
-                if (url.equals(asset.optString("browser_download_url"))
-                        && digest.matches("sha256:[a-fA-F0-9]{64}")) {
-                    latest = new Release(code, version, url, digest.substring(7).toLowerCase(Locale.ROOT));
-                    break;
-                }
-            }
-        }
-        return latest;
+        String version = manifest.getString("version");
+        int code = versionCode(version);
+        if (code == 0) throw new IOException("Invalid version");
+        if (code <= installed) return null;
+        String commit = manifest.getString("commit");
+        String digest = manifest.getString("sha256");
+        if (!commit.matches("[a-f0-9]{40}") || !digest.matches("[a-f0-9]{64}"))
+            throw new IOException("Invalid release manifest");
+        return new Release(code, version, DOWNLOADS + commit + "/Eat.apk", digest);
     }
 
     static void download(Context context, Release release) throws Exception {

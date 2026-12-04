@@ -143,7 +143,7 @@ IndexedDB через Dexie, схема v1 (`src/db/db.ts`): `profile`, `goals`, 
 
 ## Приложение для Android
 
-Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases).
+Подписанный APK доступен в [релизах проекта](https://github.com/andrikm12345-ux/Eat/releases) и [по прямой ссылке](https://raw.githubusercontent.com/andrikm12345-ux/Eat/android-releases/Eat.apk).
 Скачайте `Eat.apk` из релиза, откройте файл на Android 9 или новее и подтвердите установку.
 При первой установке Android может попросить разрешить установку из браузера или файлового менеджера.
 На iPhone продолжает работать версия для Safari и домашнего экрана.
@@ -155,8 +155,11 @@ Android попросит подтвердить установку поверх 
 
 Для выпуска нужны Node.js, JDK 17+, Android SDK Platform 35 и Build Tools 35.0.0. Укажите
 `ANDROID_SDK_ROOT`, `EAT_ANDROID_KEYSTORE` и `EAT_ANDROID_PASSWORD_FILE`, затем выполните
-`scripts/build-android.sh 1.0.0`. Опубликуйте полученный файл `android/build/Eat.apk`
-в релизе с тегом `android-v1.0.0` на коммите сборки. Следующие версии используют тот же ключ с
+`scripts/build-android.sh 1.0.0`. Поместите `android/build/Eat.apk` в корень ветки
+`android-releases` как `Eat.apk` и сделайте коммит. Следующим коммитом обновите `latest.json`
+с полями `version` (например, `1.0.0`), `commit` (SHA коммита с APK) и `sha256` (контрольная сумма APK).
+Отправьте оба коммита одним пушем, а в релизе `android-v1.0.0` дайте ссылку на APK этого коммита.
+Следующие версии используют тот же ключ с
 псевдонимом `eat-release` и больший номер версии. Ключ и пароль хранятся отдельно от репозитория.
 
 ## Друзья и лента
