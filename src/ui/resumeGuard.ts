@@ -89,9 +89,12 @@ export function startResumeGuard(env: Env, doc: Document = document): () => void
 export function browserEnv(): Env {
   const KEY = 'resumeGuardReloadAt';
   return {
+    // This guard repairs an iOS-specific rendering issue. Android can temporarily report
+    // different viewport metrics while its system photo picker is closing.
     standalone: () =>
-      (navigator as Navigator & { standalone?: boolean }).standalone === true ||
-      window.matchMedia?.('(display-mode: standalone)').matches === true,
+      !/Android/i.test(navigator.userAgent) &&
+      ((navigator as Navigator & { standalone?: boolean }).standalone === true ||
+        window.matchMedia?.('(display-mode: standalone)').matches === true),
     metrics: () => {
       const el = document.documentElement;
       const vv = window.visualViewport;
