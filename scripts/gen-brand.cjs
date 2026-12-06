@@ -46,18 +46,14 @@ function leaves(r, n = 46) {
   }
   return out;
 }
-const PLATE = (extra) =>
-  `<g ${extra}><circle cx="256" cy="232" r="132" fill="url(#green)"/>
+const PLATE = (extra) => `<g ${extra}><circle cx="256" cy="232" r="132" fill="url(#green)"/>
 <g fill="none" stroke="#1d3b2f" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M206 160v62a22 22 0 0 0 44 0v-62M228 160v150M306 160c-26 26-26 80 0 104v46"/></g></g>`;
 const SHORTCUT = {
   add: '<path d="M256 168v128M192 232h128" fill="none" stroke="#1d3b2f" stroke-width="26" stroke-linecap="round"/>',
   weight:
     '<g fill="none" stroke="#1d3b2f" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"><path d="M176 304h160l-18-96H194z"/><path d="M256 232l22-30"/></g>',
   scan: [0, 1, 2, 3, 4, 5]
-    .map(
-      (i) =>
-        `<rect x="${186 + i * 24}" y="176" width="${i % 2 ? 10 : 16}" height="112" rx="4" fill="#1d3b2f"/>`,
-    )
+    .map((i) => `<rect x="${186 + i * 24}" y="176" width="${i % 2 ? 10 : 16}" height="112" rx="4" fill="#1d3b2f"/>`)
     .join(''),
 };
 
@@ -92,36 +88,18 @@ function svg({ round, glyph = 'plate', safe = 1, size = 512, seed = 7 }) {
   write(ICONS, 'apple-touch-icon.png', await png(svg({ round: false, size: 180 }), 180, 180, false));
   write(ICONS, 'icon-maskable-512.png', await png(svg({ round: false, safe: 0.8 }), 512, 512, false));
   for (const g of ['add', 'weight', 'scan'])
-    write(
-      ICONS,
-      `shortcut-${g}-96.png`,
-      await png(svg({ round: true, glyph: g, size: 96, seed: 3 }), 96, 96),
-    );
+    write(ICONS, `shortcut-${g}-96.png`, await png(svg({ round: true, glyph: g, size: 96, seed: 3 }), 96, 96));
 
-  const SIZES = [
-    [1290, 2796],
-    [1179, 2556],
-    [1170, 2532],
-    [1125, 2436],
-    [828, 1792],
-    [750, 1334],
-  ];
+  const SIZES = [[1290, 2796], [1179, 2556], [1170, 2532], [1125, 2436], [828, 1792], [750, 1334]];
   const THEMES = { light: '#f4f1ec', dark: '#111513' };
   for (const [theme, bg] of Object.entries(THEMES)) {
     for (const [w, h] of SIZES) {
       const s = Math.round(w * 0.26);
       const top = Math.round((h - s) / 2 - h * 0.03);
       const logo = svg({ round: true, size: s });
-      write(
-        SPLASH,
-        `${theme}-${w}x${h}.png`,
-        await png(
-          `<div style="width:${w}px;height:${h}px;background:${bg};position:relative"><div style="position:absolute;left:${Math.round((w - s) / 2)}px;top:${top}px">${logo}</div></div>`,
-          w,
-          h,
-          false,
-        ),
-      );
+      write(SPLASH, `${theme}-${w}x${h}.png`, await png(
+        `<div style="width:${w}px;height:${h}px;background:${bg};position:relative"><div style="position:absolute;left:${Math.round((w - s) / 2)}px;top:${top}px">${logo}</div></div>`,
+        w, h, false));
     }
   }
   await browser.close();

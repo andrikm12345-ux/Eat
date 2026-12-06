@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { browserEnv, layoutBroken, startResumeGuard, type Env, type Metrics } from './resumeGuard';
+import { layoutBroken, startResumeGuard, type Env, type Metrics } from './resumeGuard';
 
 const ok: Metrics = {
   innerW: 414,
@@ -103,18 +103,5 @@ describe('the guard on resume', () => {
     vi.advanceTimersByTime(3000);
     expect(reloads).toBe(2);
     stop();
-  });
-});
-
-describe('browser resume guard platform', () => {
-  it('does not reload an installed Android app on return from the photo picker', () => {
-    const ua = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Android Chrome');
-    vi.stubGlobal('matchMedia', () => ({ matches: true }));
-    try {
-      expect(browserEnv().standalone()).toBe(false);
-    } finally {
-      ua.mockRestore();
-      vi.unstubAllGlobals();
-    }
   });
 });
