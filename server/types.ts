@@ -1,7 +1,12 @@
 /** Minimal key-value storage (private blobs in production). */
 export interface Store {
   get(path: string): Promise<string | null>;
+  getMany?(paths: string[]): Promise<(string | null)[]>;
   put(path: string, body: string): Promise<void>;
+  /** Commits all small records together only if every read value still matches. */
+  compareAndSet?(
+    changes: { path: string; previous: string | null; next: string }[],
+  ): Promise<boolean>;
   /** Paths that start with `prefix` (optional: only the admin view needs it). */
   list?(prefix: string): Promise<string[]>;
   /** Deletes every file whose path starts with `prefix` (only the admin clean-up needs it). */

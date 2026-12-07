@@ -272,10 +272,12 @@ export async function exportCsv(r: Repos): Promise<Record<string, string>> {
 /** Exports a JSON backup (Web Share or download) and records it for the reminder. */
 export async function saveBackup(r: Repos, includePhotos: boolean) {
   const b = await exportJson(r, { includePhotos });
-  await shareOrDownload(
+  const saved = await shareOrDownload(
     backupFileName(toLocalDate(new Date())),
     'application/json',
     JSON.stringify(b),
   );
+  if (saved === 'cancelled') return false;
   await markBackup(r);
+  return true;
 }

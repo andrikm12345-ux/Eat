@@ -6,6 +6,7 @@ import { toast } from '../../state/ui';
 import { LinkButton } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { FoodRow } from '../add/FoodRow';
+import { ShareItemButton } from '../friends/ShareItemButton';
 import styles from '../add/add.module.css';
 import { EmptyState, Loading } from '../../ui/states';
 
@@ -43,7 +44,13 @@ export default function FoodsPage() {
       {foods && foods.length > 0 && (
         <ul className={styles.list}>
           {foods.map((f) => (
-            <FoodRow key={f.id} food={f} to={`/foods/${f.id}/edit`} onDelete={removeFood} />
+            <FoodRow
+              key={f.id}
+              food={f}
+              to={`/foods/${f.id}/edit`}
+              onDelete={removeFood}
+              action={<ShareItemButton source={{ kind: 'food', record: f }} />}
+            />
           ))}
         </ul>
       )}

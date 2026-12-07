@@ -1,3 +1,4 @@
+import { android, saveAndroidDocument } from './android';
 import { addDays, parseLocalDate, toLocalDate } from '../domain/dates';
 import { buildIcs, byDay } from '../domain/ics';
 import type { Repos } from '../db/repos';
@@ -65,8 +66,10 @@ export async function shareOrDownload(
   name: string,
   mime: string,
   content: Blob | string,
-): Promise<'shared' | 'downloaded'> {
+): Promise<'shared' | 'downloaded' | 'cancelled'> {
   const blob = typeof content === 'string' ? new Blob([content], { type: mime }) : content;
+  if (android)
+    return (await saveAndroidDocument(android, name, mime, blob)) ? 'downloaded' : 'cancelled';
   const file = new File([blob], name, { type: mime });
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
   if (nav.share && nav.canShare?.({ files: [file] })) {

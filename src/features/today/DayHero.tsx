@@ -1,3 +1,4 @@
+import { android, copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
@@ -10,6 +11,7 @@ import { ACCOUNT } from '../../services/account';
 import { loadStreaks } from '../../services/gamification';
 import { toast, useUi } from '../../state/ui';
 import { motionEnabled } from '../../ui/motion';
+import { FriendsShortcut } from '../friends/FriendsShortcut';
 import { dayTitle } from './dayTitle';
 import { useSwipe } from './useDaySwipe';
 import { SkyHeader } from '../../ui/sky/SkyHeader';
@@ -66,7 +68,7 @@ async function shareDay(text: string) {
     return; // closed by the person
   }
   try {
-    await navigator.clipboard?.writeText(text);
+    if (navigator.clipboard) await copyText(text);
     toast({ text: h.shared });
   } catch {
     /* nothing to do */
@@ -152,6 +154,7 @@ export function DayHero({
           <span className={styles.muted}>{h.greet[greetingAt(hours)]}</span>
           <strong>{name}</strong>
         </div>
+        <FriendsShortcut />
         {streaks && streaks.log.current > 0 && (
           <Link to="/more/achievements" className={styles.streak}>
             <span aria-hidden="true">🔥</span> {h.streak(streaks.log.current)}
@@ -241,7 +244,7 @@ export function DayHero({
         )}
       </p>
 
-      {done ? (
+      {done && !android ? (
         <button type="button" className={styles.cta} onClick={share}>
           {h.share}
           <small>{h.shareSub}</small>

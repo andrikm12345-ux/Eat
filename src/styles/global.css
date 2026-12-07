@@ -232,3 +232,13 @@ input[type='range'] {
 html[data-kbd='1'] {
   --safe-bottom: 0px;
 }
+
+/* Android package: leave editing and pasting available in entry fields. */
+.android-app {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.android-app :is(input, textarea, [contenteditable='true']) {
+  -webkit-user-select: text;
+  user-select: text;
+}

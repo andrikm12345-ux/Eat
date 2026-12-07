@@ -1,9 +1,13 @@
 // Fails the build if the eagerly loaded JS (entry + its static imports) exceeds the gzip budget.
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { resolve, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const BUDGET_KB = 300;
-const dist = new URL('../dist/', import.meta.url);
+const dist = process.argv[2]
+  ? pathToFileURL(resolve(process.argv[2]) + sep)
+  : new URL('../dist/', import.meta.url);
 const html = readFileSync(new URL('index.html', dist), 'utf8');
 
 const eager = new Set();

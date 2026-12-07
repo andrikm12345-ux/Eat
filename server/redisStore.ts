@@ -9,6 +9,17 @@ import type { Store } from './types.js';
  */
 const CHUNK = 700_000;
 const MARK = '\u0001chunks:';
+const COMPARE_AND_SET = `
+for i, key in ipairs(KEYS) do
+  local present = redis.call('GET', key)
+  local expected = cjson.decode(ARGV[2 * i - 1])
+  if (present or cjson.null) ~= expected then return 0 end
+end
+for i, key in ipairs(KEYS) do
+  redis.call('SET', key, ARGV[2 * i])
+end
+return 1
+`;
 
 type Cmd = (string | number)[];
 
@@ -33,6 +44,15 @@ export function redisStore(cfg: RedisConfig): Store {
     return data.result as T;
   };
   const piece = (path: string, i: number) => `${path}\u0001${i}`;
+  const join = async (path: string, value: string | null): Promise<string | null> => {
+    if (!value?.startsWith(MARK)) return value ?? null;
+    const count = Number(value.slice(MARK.length));
+    const parts = await run<(string | null)[]>([
+      'MGET',
+      ...Array.from({ length: count }, (_, i) => piece(path, i)),
+    ]);
+    return parts.every((part) => typeof part === 'string') ? parts.join('') : null;
+  };
 
   const keys = async (prefix: string): Promise<string[]> => {
     const out: string[] = [];
@@ -55,15 +75,12 @@ export function redisStore(cfg: RedisConfig): Store {
 
   return {
     async get(path) {
-      const v = await run<string | null>(['GET', path]);
-      if (v === null || v === undefined) return null;
-      if (!v.startsWith(MARK)) return v;
-      const n = Number(v.slice(MARK.length));
-      const parts = await run<(string | null)[]>([
-        'MGET',
-        ...Array.from({ length: n }, (_, i) => piece(path, i)),
-      ]);
-      return parts.every((p) => typeof p === 'string') ? (parts as string[]).join('') : null;
+      return join(path, await run<string | null>(['GET', path]));
+    },
+    async getMany(paths) {
+      if (paths.length === 0) return [];
+      const values = await run<(string | null)[]>(['MGET', ...paths]);
+      return Promise.all(paths.map((path, i) => join(path, values[i] ?? null)));
     },
     async put(path, body) {
       if (body.length <= CHUNK) {
@@ -75,6 +92,17 @@ export function redisStore(cfg: RedisConfig): Store {
         await run(['SET', piece(path, i), body.slice(i * CHUNK, (i + 1) * CHUNK)]);
       // The marker goes last: a reader never sees a marker without its pieces.
       await run(['SET', path, `${MARK}${n}`]);
+    },
+    async compareAndSet(changes) {
+      return (
+        (await run<number>([
+          'EVAL',
+          COMPARE_AND_SET,
+          changes.length,
+          ...changes.map(({ path }) => path),
+          ...changes.flatMap(({ previous, next }) => [JSON.stringify(previous), next]),
+        ])) === 1
+      );
     },
     list: keys,
     async remove(prefix) {

@@ -15,7 +15,15 @@ import type { Deps } from './types.js';
  * GET  /api/backup?prefix=creds/  → {v, at, prefix, iv, data}  (AES-256-GCM of {path: text})
  * POST /api/backup  <that JSON>   → writes the paths back
  */
-const ALLOWED = ['creds/', 'meta/', 'users/', 'admin/', 'usage/', 'search-usage/'] as const;
+const ALLOWED = [
+  'creds/',
+  'meta/',
+  'users/',
+  'friends/',
+  'admin/',
+  'usage/',
+  'search-usage/',
+] as const;
 /**
  * The server settings (keys, tokens) travel as one more sealed part named `env/`. It is only read
  * (never written back by a restore: it is not in ALLOWED) and only when BACKUP_KEY is set, so they

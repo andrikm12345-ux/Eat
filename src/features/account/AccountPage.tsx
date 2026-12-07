@@ -1,7 +1,9 @@
+import { android, copyText } from '../../services/android';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { repos } from '../../db/repos';
+import { friendInvite, friendsUrl } from '../friends/invite';
 import { ru } from '../../i18n/ru';
 import {
   ACCOUNT,
@@ -70,7 +72,8 @@ export default function AccountPage() {
     await refreshSharedAi(repos);
     setBusy(false);
     if (!s.ok) toast({ text: t.syncErrors[s.reason] });
-    navigate('/', { replace: true });
+    const invitation = friendInvite(params);
+    navigate(invitation ? friendsUrl(invitation) : '/', { replace: true });
   }
 
   async function submit() {
@@ -126,16 +129,18 @@ export default function AccountPage() {
               >
                 {newCode}
               </p>
-              <Button
-                block
-                variant="secondary"
-                onClick={() => {
-                  void navigator.clipboard?.writeText(newCode);
-                  setInfo(t.copied);
-                }}
-              >
-                {t.copy}
-              </Button>
+              {!android && (
+                <Button
+                  block
+                  variant="secondary"
+                  onClick={() => {
+                    void copyText(newCode).catch(() => undefined);
+                    setInfo(t.copied);
+                  }}
+                >
+                  {t.copy}
+                </Button>
+              )}
             </Card>
             {info && <Notice tone="info">{info}</Notice>}
             <Button

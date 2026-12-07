@@ -12,10 +12,9 @@
 синхронизация 1 МБ, второе устройство видит данные, ИИ доступен, ночная копия прошла.
 
 **Выложить новую версию на Cloudflare вручную** (если не подключён GitHub):
-`COMMIT_REF=$(git rev-parse HEAD) npm run build && CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=...
-npx wrangler@4 deploy`. Автовыкладка из GitHub включается в Cloudflare: Workers & Pages → `eat` →
-Settings → Builds → Connect (репозиторий `Eat`, ветка `main`, сборка `npm run build`, выкладка
-`npx wrangler deploy`).
+задайте `VITE_SENTRY_DSN` в окружении сборки, настройте доступ Wrangler к Cloudflare и запустите
+`COMMIT_REF=$(git rev-parse HEAD) npx wrangler@4 deploy`. Wrangler сам запустит сборку.
+Инструкция для ручной выкладки и переменные описаны в [README](../README.md#эксплуатация).
 
 ## Состояние на 27.11.2026 (до переезда)
 
@@ -86,8 +85,8 @@ data/<день>/env_.json` (папку `backups` скачать с GitHub). Кн
 ## Переезд (когда понадобится), по шагам
 
 0. В Cloudflare: Workers & Pages → `eat` → Settings → Build (Git connection) → подключите репозиторий
-   `andrikm12345-ux/Eat`, ветка `main`, команда сборки `npm run build`, команда выкладки
-   `npx wrangler deploy`. Переменные при этом сохранятся (`keep_vars`).
+   `andrikm12345-ux/Eat`, ветка `main`, команда выкладки `COMMIT_REF=$(git rev-parse HEAD) npx wrangler@4 deploy`.
+   Задайте `VITE_SENTRY_DSN` в переменных сборки. Серверные переменные сохранятся (`keep_vars`).
 1. Влейте ветку `cloudflare` в `main` (на GitHub: Pull requests → New → `cloudflare` → Merge).
    Netlify при этом соберётся только если изменился код сайта. Если Netlify уже на паузе, это не
    страшно.

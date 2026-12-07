@@ -1,7 +1,7 @@
 {
   "name": "dnevnik",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.5",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && node scripts/check-bundle.mjs",
+    "build:android": "tsc -b && vite build --mode android --outDir android/build/web && node scripts/check-bundle.mjs android/build/web",
+    "build:cloudflare": "tsc -b && vite build --mode cloudflare && node scripts/check-bundle.mjs",
     "preview": "vite preview",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
@@ -33,6 +35,7 @@
     "zustand": "5.0.15"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261201.1",
     "@eslint/js": "10.0.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.9.1",

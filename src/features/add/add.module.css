@@ -77,7 +77,8 @@
   flex: 1;
   min-width: 0;
 }
-.rowDelete {
+.rowDelete,
+.rowShare {
   flex: none;
   width: var(--tap);
   height: var(--tap);
@@ -89,6 +90,9 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+}
+.rowShare {
+  color: var(--accent);
 }
 .rowDelete:active {
   background: var(--surface-2);

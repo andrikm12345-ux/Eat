@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import { formatKcal } from '../../domain/format';
 import { isKcalInconsistent } from '../../domain/nutrients';
@@ -27,12 +28,14 @@ export function FoodRow({
   to,
   onPick,
   onDelete,
+  action,
 }: {
   food: Food;
   to?: string;
   onPick?: (f: Food) => void;
   /** Shows a delete button next to the row. */
   onDelete?: (f: Food) => void;
+  action?: ReactNode;
 }) {
   const body = (
     <>
@@ -56,7 +59,7 @@ export function FoodRow({
     </>
   );
   return (
-    <li className={`${styles.row} ${onDelete ? styles.rowWithAction : ''}`}>
+    <li className={`${styles.row} ${onDelete || action ? styles.rowWithAction : ''}`}>
       {onPick ? (
         <button type="button" className={styles.rowLink} onClick={() => onPick(food)}>
           {body}
@@ -66,6 +69,7 @@ export function FoodRow({
           {body}
         </Link>
       )}
+      {action}
       {onDelete && (
         <button
           type="button"

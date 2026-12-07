@@ -6,6 +6,7 @@ export const ACCOUNT = {
   token: 'accountToken',
   login: 'accountLogin',
   lastSync: 'accountLastSync',
+  friendsSeen: 'accountFriendsSeen',
   /** The server offers a shared AI to this signed-in user / this user administers it. */
   aiShared: 'accountAiShared',
   aiAdmin: 'accountAiAdmin',

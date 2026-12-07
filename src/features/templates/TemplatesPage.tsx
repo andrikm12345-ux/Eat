@@ -8,9 +8,9 @@ import { ru } from '../../i18n/ru';
 import { templateToDraft } from '../../services/recipes';
 import { useReview } from '../../state/review';
 import { toast } from '../../state/ui';
-import { Button } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { useAddTarget } from '../add/addTarget';
+import { ShareItemButton } from '../friends/ShareItemButton';
 import styles from '../add/add.module.css';
 import { EmptyState, Loading } from '../../ui/states';
 
@@ -43,40 +43,35 @@ export default function TemplatesPage({ pick = false }: { pick?: boolean }) {
             const items = tpl.items ?? [];
             const kcal = sumNutrients(items.map((i) => i.snapshot ?? emptyNutrients())).kcal;
             return (
-              <li key={tpl.id} className={styles.row}>
-                <div className={styles.rowLink}>
+              <li key={tpl.id} className={`${styles.row} ${pick ? '' : styles.rowWithAction}`}>
+                <button type="button" className={styles.rowLink} onClick={() => use(tpl)}>
+                  <span className={styles.rowMain}>
+                    <span className={styles.rowName}>{tpl.name}</span>
+                    <span className={styles.rowSub}>
+                      {t.items(items.length)} · {formatKcal(kcal)} ккал
+                    </span>
+                  </span>
+                </button>
+                {!pick && <ShareItemButton source={{ kind: 'template', record: tpl }} />}
+                {!pick && (
                   <button
                     type="button"
-                    className={styles.rowLink}
-                    style={{ padding: '0' }}
-                    onClick={() => use(tpl)}
+                    className={styles.rowDelete}
+                    aria-label={`${ru.common.delete}: ${tpl.name}`}
+                    onClick={async () => {
+                      await repos.templates.softDelete(tpl.id);
+                      toast({
+                        text: t.deleted,
+                        action: {
+                          label: ru.common.undo,
+                          run: () => repos.templates.restore(tpl.id),
+                        },
+                      });
+                    }}
                   >
-                    <span className={styles.rowMain}>
-                      <span className={styles.rowName}>{tpl.name}</span>
-                      <span className={styles.rowSub}>
-                        {t.items(items.length)} · {formatKcal(kcal)} ккал
-                      </span>
-                    </span>
+                    ×
                   </button>
-                  {!pick && (
-                    <Button
-                      variant="text"
-                      aria-label={`${ru.common.delete}: ${tpl.name}`}
-                      onClick={async () => {
-                        await repos.templates.softDelete(tpl.id);
-                        toast({
-                          text: t.deleted,
-                          action: {
-                            label: ru.common.undo,
-                            run: () => repos.templates.restore(tpl.id),
-                          },
-                        });
-                      }}
-                    >
-                      ×
-                    </Button>
-                  )}
-                </div>
+                )}
               </li>
             );
           })}
