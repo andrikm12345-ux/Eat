@@ -48,6 +48,7 @@ export function retailUrl(raw: string) {
     /^\/goods\/[^/]+-\d+(?:\.html)?\/?$/.test(url.pathname)
   ) {
     url.pathname = url.pathname.replace(/(?:\.html)?\/?$/, '/');
+    url.search = '';
   }
   url.hash = '';
   return url;
@@ -63,6 +64,21 @@ function numeric(value: unknown, unit: RegExp) {
 
 const plain = (s: string) => s.replace(/&nbsp;|&#160;|\u00a0/g, ' ').trim();
 
+function packageWeight(raw: unknown) {
+  const value = typeof raw === 'string' ? plain(raw) : raw;
+  const grams = numeric(value, /^(г|g)$/i);
+  const milliliters = numeric(value, /^(мл|ml)$/i);
+  return {
+    ...(grams && Number.isFinite(grams) ? { packageGrams: grams } : {}),
+    ...(milliliters && Number.isFinite(milliliters) ? { packageMilliliters: milliliters } : {}),
+  };
+}
+
+function basisOf(label: string) {
+  const unit = /100\s*(г|мл)(?=[.\s]|$)/i.exec(plain(label))?.[1]?.toLowerCase();
+  return unit === 'г' ? ('100g' as const) : unit === 'мл' ? ('100ml' as const) : undefined;
+}
+
 function documentedFacts(
   properties: unknown,
 ): Pick<NutritionEvidence, 'basis' | 'nutrients' | 'manufacturer'>[] {
@@ -74,40 +90,50 @@ function documentedFacts(
       /пищев.*ценность.*100\s*(г|мл)(?:[.\s]|$)/i.test(plain(i.name)),
   );
   if (!fact) return [];
-  const basis = /100\s*мл/i.test(plain(fact.name)) ? ('100ml' as const) : ('100g' as const);
-  return (fact.value as string)
-    .split(/\r?\n|<br\s*\/?\s*>/i)
-    .slice(0, 12)
-    .flatMap((line) => {
-      const value = plain(line);
-      const single = (re: RegExp) => {
-        const matches = [...value.matchAll(re)];
-        return matches.length === 1 && matches[0]?.[1]
-          ? Number(matches[0][1].replace(',', '.'))
-          : undefined;
-      };
-      const kcal = single(/(\d+(?:[.,]\d+)?)\s*ккал/gi);
-      const protein = single(/белки\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
-      const fat = single(/жиры\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
-      const carbs = single(/углеводы\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
-      if (
-        kcal === undefined ||
-        protein === undefined ||
-        fat === undefined ||
-        carbs === undefined ||
-        kcal > 1000 ||
-        protein + fat + carbs > 103
-      )
-        return [];
-      const manufacturer = value.match(/^(.{1,120}):\s*белки/iu)?.[1];
-      return [
-        {
-          basis,
-          nutrients: { kcal, protein, fat, carbs },
-          ...(manufacturer ? { manufacturer } : {}),
-        },
-      ];
-    });
+  const basis = basisOf(fact.name);
+  return basis ? nutritionRows(fact.value, basis) : [];
+}
+
+function nutritionRows(raw: string, basis: NutritionEvidence['basis']) {
+  const lines = [
+    ...new Set(
+      raw
+        .split(/\r?\n|<br\s*\/?\s*>/i)
+        .map(plain)
+        .filter(Boolean),
+    ),
+  ];
+  const parsed = lines.slice(0, 12).flatMap((line) => {
+    const value = plain(line);
+    const single = (re: RegExp) => {
+      const matches = [...value.matchAll(re)];
+      return matches.length === 1 && matches[0]?.[1]
+        ? Number(matches[0][1].replace(',', '.'))
+        : undefined;
+    };
+    const kcal = single(/(\d+(?:[.,]\d+)?)\s*ккал/gi);
+    const protein = single(/белки\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
+    const fat = single(/жиры\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
+    const carbs = single(/углеводы\s*[:-]?\s*(\d+(?:[.,]\d+)?)\s*г/gi);
+    if (
+      kcal === undefined ||
+      protein === undefined ||
+      fat === undefined ||
+      carbs === undefined ||
+      kcal > 1000 ||
+      protein + fat + carbs > 103
+    )
+      return [];
+    const manufacturer = value.match(/^(.{1,120}):\s*белки/iu)?.[1];
+    return [
+      {
+        basis,
+        nutrients: { kcal, protein, fat, carbs },
+        ...(manufacturer ? { manufacturer } : {}),
+      },
+    ];
+  });
+  return parsed.length === lines.length ? parsed : [];
 }
 
 export function parseRetailCard(html: string, url: string, now: number): NutritionEvidence[] {
@@ -136,9 +162,16 @@ export function parseRetailCard(html: string, url: string, now: number): Nutriti
       kind: 'retailer' as const,
       url,
       fetchedAt: new Date(now).toISOString(),
+      retrieval: 'direct' as const,
     };
     const facts = documentedFacts(product.additionalProperty);
-    if (facts.length) return facts.map((fact) => ({ ...named, ...fact }));
+    if (facts.length) {
+      const weight = product.additionalProperty.find(
+        (p: { name?: unknown }) =>
+          typeof p?.name === 'string' && /^вес\s*\/\s*об[ъь]ем$/i.test(plain(p.name)),
+      );
+      return facts.map((fact) => ({ ...named, ...fact, ...packageWeight(weight?.value) }));
+    }
     const n = product.nutrition;
     if (!n || typeof n !== 'object' || typeof n.servingSize !== 'string') continue;
     const serving = n.servingSize.trim();
@@ -169,23 +202,100 @@ export function parseRetailCard(html: string, url: string, now: number): Nutriti
   return [];
 }
 
-export async function readRetailCard(raw: string, fetchImpl: typeof fetch, now: number) {
+function extractedVkusVill(markdown: string, url: string, now: number): NutritionEvidence[] {
+  const name = markdown.match(/^#\s+([^\r\n]+)$/m)?.[1];
+  if (!name) return [];
+  const heading = /^#{2,6}[ \t]+([^\r\n]*пищев[^\r\n]*ценность[^\r\n]*)$/im.exec(markdown);
+  const basis = heading?.[1] ? basisOf(heading[1]) : undefined;
+  if (!heading || !basis) return [];
+  const section = markdown.slice(heading.index + heading[0].length).split(/^#{1,6}[ \t]+/m)[0];
+  const weight = /^#{2,6}[ \t]+вес\s*\/\s*об[ъь]ем[ \t]*\r?\n\s*([^\r\n]+)/im.exec(markdown)?.[1];
+  return nutritionRows(section ?? '', basis).map((fact) => ({
+    ...fact,
+    ...packageWeight(weight),
+    name: plain(name).slice(0, 180),
+    kind: 'retailer',
+    retrieval: 'tavily',
+    url,
+    fetchedAt: new Date(now).toISOString(),
+  }));
+}
+
+type ExtractOptions = { apiKey: string; deadline: number };
+type CachedCard = { expires: number; variants: NutritionEvidence[] };
+const extractedCards = new WeakMap<typeof fetch, Map<string, CachedCard>>();
+
+async function extractVkusVill(
+  url: URL,
+  fetchImpl: typeof fetch,
+  now: number,
+  options: ExtractOptions,
+) {
+  let cache = extractedCards.get(fetchImpl);
+  if (!cache) extractedCards.set(fetchImpl, (cache = new Map()));
+  const cached = cache.get(url.href);
+  if (cached && cached.expires > now) return cached.variants;
+  const remaining = Math.min(3200, Math.floor(options.deadline - performance.now()));
+  if (remaining < 1100) return [];
+  try {
+    const response = await fetchImpl('https://api.tavily.com/extract', {
+      method: 'POST',
+      signal: AbortSignal.timeout(remaining),
+      headers: {
+        authorization: `Bearer ${options.apiKey}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        urls: [url.href],
+        extract_depth: 'basic',
+        format: 'markdown',
+        timeout: Math.max(1, Math.floor(remaining / 1000)),
+      }),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as {
+      results?: Array<{ url?: string; raw_content?: string }>;
+    };
+    const card = data.results?.find(
+      (result) => typeof result.url === 'string' && retailUrl(result.url)?.href === url.href,
+    );
+    if (typeof card?.raw_content !== 'string' || card.raw_content.length > 256_000) return [];
+    const variants = extractedVkusVill(card.raw_content, url.href, now);
+    if (variants.length) {
+      if (cache.size >= 64) cache.delete(cache.keys().next().value ?? '');
+      cache.set(url.href, { expires: now + 15 * 60_000, variants });
+    }
+    return variants;
+  } catch {
+    return [];
+  }
+}
+
+export async function readRetailCard(
+  raw: string,
+  fetchImpl: typeof fetch,
+  now: number,
+  extract?: ExtractOptions,
+) {
   const url = retailUrl(raw);
   if (!url) return [];
+  const fallback =
+    extract &&
+    url.hostname.replace(/^www\./, '') === 'vkusvill.ru' &&
+    /^\/goods\/[^/]+-\d+\/$/.test(url.pathname)
+      ? () => extractVkusVill(url, fetchImpl, now, extract)
+      : () => [];
   try {
     const response = await fetchImpl(url, {
       redirect: 'error',
       signal: AbortSignal.timeout(2200),
       headers: { accept: 'text/html' },
     });
-    if (
-      response.redirected ||
-      !response.ok ||
-      !response.headers.get('content-type')?.includes('text/html')
-    )
-      return [];
+    if (response.redirected || [401, 403, 404, 410, 429, 451].includes(response.status)) return [];
+    if (!response.ok || !response.headers.get('content-type')?.includes('text/html'))
+      return fallback();
     const reader = response.body?.getReader();
-    if (!reader) return [];
+    if (!reader) return fallback();
     const decoder = new TextDecoder();
     let html = '';
     let bytes = 0;
@@ -199,8 +309,9 @@ export async function readRetailCard(raw: string, fetchImpl: typeof fetch, now: 
     } finally {
       void reader.cancel().catch(() => undefined);
     }
-    return parseRetailCard(html, url.href, now);
+    const direct = parseRetailCard(html, url.href, now);
+    return direct.length ? direct : fallback();
   } catch {
-    return [];
+    return fallback();
   }
 }

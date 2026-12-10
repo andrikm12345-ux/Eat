@@ -67,6 +67,9 @@ export type NutritionEvidence = {
   kind: 'retailer';
   manufacturer?: string;
   barcode?: string;
+  packageGrams?: number;
+  packageMilliliters?: number;
+  retrieval?: 'direct' | 'tavily';
   basis: '100g' | '100ml';
   nutrients: Nutrients;
   url: string;

@@ -48,6 +48,7 @@ export async function searchStatus(d: Deps, req: Request): Promise<Response> {
  * The key stays on the server; the caller must be signed in and has a daily limit.
  */
 export async function webSearch(d: Deps, req: Request): Promise<Response> {
+  const deadline = performance.now() + 7300;
   const s = await session(d, req);
   if (!s) return json({ error: 'unauthorized' }, 401);
   const body = await readJson(req);
@@ -58,7 +59,8 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
     const limit = d.search?.dailyLimit ?? 12;
     if (!s.admin && !(await takeQuota(d, s.userId, limit)))
       return json({ error: 'search_daily_limit', limit }, 429);
-    const variants = await readRetailCard(link.href, d.fetchImpl ?? fetch, d.now());
+    const extract = d.search ? { apiKey: d.search.apiKey, deadline } : undefined;
+    const variants = await readRetailCard(link.href, d.fetchImpl ?? fetch, d.now(), extract);
     const [first] = variants;
     return json({
       results: first
@@ -75,17 +77,18 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
     });
   }
   if (!d.search) return json({ error: 'search_unavailable' }, 503);
-  if (!s.admin && !(await takeQuota(d, s.userId, d.search.dailyLimit)))
-    return json({ error: 'search_daily_limit', limit: d.search.dailyLimit }, 429);
+  const { apiKey, dailyLimit } = d.search;
+  if (!s.admin && !(await takeQuota(d, s.userId, dailyLimit)))
+    return json({ error: 'search_daily_limit', limit: dailyLimit }, 429);
 
   const domains = retailerDomains(query);
   const fetchImpl = d.fetchImpl ?? fetch;
   let upstream: Response;
   try {
-    upstream = await (d.fetchImpl ?? fetch)(ENDPOINT, {
+    upstream = await fetchImpl(ENDPOINT, {
       method: 'POST',
       signal: AbortSignal.timeout(4500),
-      headers: { authorization: `Bearer ${d.search.apiKey}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         query,
         search_depth: 'basic',
@@ -128,8 +131,9 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   });
   cards.sort((a, b) => Number(b.exactArticle) - Number(a.exactArticle));
   await Promise.all(
-    cards.slice(0, 2).map(async ({ hit, cardUrl }) => {
-      const variants = await readRetailCard(cardUrl, fetchImpl, d.now());
+    cards.slice(0, 2).map(async ({ hit, cardUrl }, index) => {
+      const extract = index === 0 ? { apiKey, deadline } : undefined;
+      const variants = await readRetailCard(cardUrl, fetchImpl, d.now(), extract);
       if (variants.length) hit.url = cardUrl;
       if (variants.length === 1 && variants[0]) hit.evidence = variants[0];
       else if (variants.length > 1) hit.variants = variants;

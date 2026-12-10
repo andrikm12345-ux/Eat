@@ -90,3 +90,65 @@ it('opens the canonical VkusVill product path without following a redirect', asy
   }
   expect(upstream.mock.calls.map(([input]) => String(input))).toEqual([canonical, canonical]);
 });
+
+const extractedCardUrl = 'https://vkusvill.ru/goods/test-42530/';
+const extractedCard = [
+  '# Тестовый борщ',
+  '#### Пищевая и энергетическая ценность в 100 г.',
+  'Производитель А: белки 2.1 г, жиры 2.1 г, углеводы 6.2 г; 52.1 ккал',
+  'Производитель Б: белки 3.9 г, жиры 3.3 г, углеводы 4.7 г; 64.1 ккал',
+  '#### Вес/объем',
+  '390 г',
+  '#### Состав',
+  'Значения в составе не входят в пищевую ценность.',
+].join('\n\n');
+const extractOptions = () => ({ apiKey: 'test-only', deadline: performance.now() + 4000 });
+
+it('uses the exact public extract, keeps the suppliers and caches the verified values', async () => {
+  const upstream = vi.fn(async (input: RequestInfo | URL) =>
+    String(input) === 'https://api.tavily.com/extract'
+      ? Response.json({ results: [{ url: extractedCardUrl, raw_content: extractedCard }] })
+      : new Response('', { headers: { 'content-type': 'text/html' } }),
+  );
+  const first = await readRetailCard(extractedCardUrl, upstream, now, extractOptions());
+  expect(first).toMatchObject([
+    {
+      manufacturer: 'Производитель А',
+      packageGrams: 390,
+      retrieval: 'tavily',
+      nutrients: { kcal: 52.1 },
+    },
+    {
+      manufacturer: 'Производитель Б',
+      packageGrams: 390,
+      retrieval: 'tavily',
+      nutrients: { kcal: 64.1 },
+    },
+  ]);
+  expect(await readRetailCard(extractedCardUrl, upstream, now + 1000, extractOptions())).toEqual(
+    first,
+  );
+  expect(upstream.mock.calls.filter(([input]) => String(input).endsWith('/extract'))).toHaveLength(
+    1,
+  );
+});
+
+it('never retries via an external extractor after the store explicitly denies access', async () => {
+  const upstream = vi.fn(async (_input: RequestInfo | URL) => new Response('', { status: 403 }));
+  expect(await readRetailCard(extractedCardUrl, upstream, now, extractOptions())).toEqual([]);
+  expect(upstream).toHaveBeenCalledTimes(1);
+});
+
+it('rejects extracts from another product and labels without an explicit nutrition basis', async () => {
+  const upstream = vi.fn(async (input: RequestInfo | URL) =>
+    String(input).endsWith('/extract')
+      ? Response.json({
+          results: [
+            { url: extractedCardUrl + 'other', raw_content: extractedCard },
+            { url: extractedCardUrl, raw_content: extractedCard.replace('в 100 г.', '') },
+          ],
+        })
+      : new Response('', { headers: { 'content-type': 'text/html' } }),
+  );
+  expect(await readRetailCard(extractedCardUrl, upstream, now, extractOptions())).toEqual([]);
+});
