@@ -154,6 +154,37 @@ it('extracts the official Chudo card only with an explicit 100 g basis', () => {
   expect(parseRetailCard(html.replace('На 100 грамм', 'На упаковку'), source, now)).toEqual([]);
 });
 
+it('reads official manufacturer data from the exact public extract', async () => {
+  const url = 'https://chudo.com/products/molochnye-koktejli/test/';
+  const markdown = [
+    'Молочный коктейль Чудо со вкусом Шоколад 2% в формате упаковки 960 грамм.',
+    'На 100 грамм',
+    '81',
+    'ккал',
+    '2,9',
+    'белки',
+    '2',
+    'жиры',
+    '12,9',
+    'углеводы',
+    'АО «ВБД»',
+  ].join('\n\n');
+  const upstream = vi.fn(async (input: RequestInfo | URL) =>
+    String(input).endsWith('/extract')
+      ? Response.json({ results: [{ url: url.slice(0, -1), raw_content: markdown }] })
+      : new Response('', { headers: { 'content-type': 'text/html' } }),
+  );
+  expect(await readRetailCard(url, upstream, now, extractOptions())).toMatchObject([
+    {
+      kind: 'manufacturer',
+      manufacturer: 'АО «ВБД»',
+      retrieval: 'tavily',
+      packageGrams: 960,
+      nutrients: { kcal: 81, protein: 2.9, fat: 2, carbs: 12.9 },
+    },
+  ]);
+});
+
 it('opens the canonical VkusVill product path without following a redirect', async () => {
   const upstream = vi.fn(
     async (_input: RequestInfo | URL) =>

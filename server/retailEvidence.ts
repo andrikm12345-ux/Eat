@@ -1,6 +1,6 @@
 import type { NutritionEvidence, Nutrients } from '../src/domain/types.js';
 import { readLavkaNutrition } from './lavkaEvidence.js';
-import { readChudoNutrition } from './chudoEvidence.js';
+import { readChudoExtract, readChudoNutrition } from './chudoEvidence.js';
 
 const STORES: Record<string, string[]> = {
   'Яндекс Еда': ['eda.yandex.ru', 'eats.yandex.ru'],
@@ -245,7 +245,17 @@ type ExtractOptions = { apiKey: string; deadline: number };
 type CachedCard = { expires: number; variants: NutritionEvidence[] };
 const extractedCards = new WeakMap<typeof fetch, Map<string, CachedCard>>();
 
-async function extractVkusVill(
+export function supportsRetailExtract(raw: string) {
+  const url = retailUrl(raw);
+  return (
+    !!url &&
+    (url.hostname === 'chudo.com' ||
+      (url.hostname.replace(/^www\./, '') === 'vkusvill.ru' &&
+        /^\/goods\/[^/]+-\d+\/$/.test(url.pathname)))
+  );
+}
+
+async function extractRetail(
   url: URL,
   fetchImpl: typeof fetch,
   now: number,
@@ -280,7 +290,10 @@ async function extractVkusVill(
       (result) => typeof result.url === 'string' && retailUrl(result.url)?.href === url.href,
     );
     if (typeof card?.raw_content !== 'string' || card.raw_content.length > 256_000) return [];
-    const variants = extractedVkusVill(card.raw_content, url.href, now);
+    const variants =
+      url.hostname === 'chudo.com'
+        ? readChudoExtract(card.raw_content, url, now)
+        : extractedVkusVill(card.raw_content, url.href, now);
     if (variants.length) {
       if (cache.size >= 64) cache.delete(cache.keys().next().value ?? '');
       cache.set(url.href, { expires: now + 15 * 60_000, variants });
@@ -300,10 +313,8 @@ export async function readRetailCard(
   const url = retailUrl(raw);
   if (!url) return [];
   const fallback =
-    extract &&
-    url.hostname.replace(/^www\./, '') === 'vkusvill.ru' &&
-    /^\/goods\/[^/]+-\d+\/$/.test(url.pathname)
-      ? () => extractVkusVill(url, fetchImpl, now, extract)
+    extract && supportsRetailExtract(url.href)
+      ? () => extractRetail(url, fetchImpl, now, extract)
       : () => [];
   try {
     const response = await fetchImpl(url, {

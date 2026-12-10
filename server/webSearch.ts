@@ -5,6 +5,7 @@ import {
   retailerDomains,
   retailUrl,
   safeWebUrl,
+  supportsRetailExtract,
 } from './retailEvidence.js';
 import { json, readJson } from './http.js';
 import { session } from './sharedAi.js';
@@ -138,9 +139,12 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
     return [{ hit, cardUrl: url.href, exactArticle }];
   });
   cards.sort((a, b) => Number(b.exactArticle) - Number(a.exactArticle));
+  const selected = cards.slice(0, 2);
+  const extractCard = selected.find(({ cardUrl }) => supportsRetailExtract(cardUrl));
   await Promise.all(
-    cards.slice(0, 2).map(async ({ hit, cardUrl }, index) => {
-      const extract = index === 0 ? { apiKey, deadline } : undefined;
+    selected.map(async (card) => {
+      const { hit, cardUrl } = card;
+      const extract = card === extractCard ? { apiKey, deadline } : undefined;
       const variants = await readRetailCard(cardUrl, fetchImpl, d.now(), extract);
       if (variants.length) hit.url = cardUrl;
       if (variants.length === 1 && variants[0]) hit.evidence = variants[0];
