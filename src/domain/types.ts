@@ -61,11 +61,42 @@ export type Goal = BaseRecord & {
 
 export type Serving = { label: string; grams: number };
 
+/** Nutrition of one named unit, with only the physical quantities that are known. */
+export type NutritionEvidence = {
+  name: string;
+  kind: 'retailer';
+  manufacturer?: string;
+  basis: '100g' | '100ml';
+  nutrients: Nutrients;
+  url: string;
+  fetchedAt: string;
+};
+
+export type FoodPortion = {
+  label: string;
+  kind: 'piece' | 'serving' | 'ml';
+  nutrients: Nutrients;
+  grams?: number;
+  milliliters?: number;
+};
+
+export type EntryQuantity = {
+  count: number;
+  unit: string;
+  gramsPerUnit?: number;
+  millilitersPerUnit?: number;
+};
+
 export type Food = BaseRecord & {
+  nutritionEvidence?: NutritionEvidence;
   id: string;
   name: string;
   brand?: string;
+  manufacturer?: string;
+  category?: string;
+  favorite?: boolean;
   barcode?: string;
+  portion?: FoodPortion;
   per100g: Nutrients;
   servings: Serving[];
   source: 'user' | 'off' | 'base' | 'ai_label';
@@ -108,6 +139,7 @@ export type TemplateItem = {
   grams: number;
   /** Absolute nutrients for `grams` at save time. */
   snapshot: Nutrients;
+  quantity?: EntryQuantity;
 };
 
 export type Template = BaseRecord & { id: string; name: string; items: TemplateItem[] };
@@ -115,12 +147,14 @@ export type Template = BaseRecord & { id: string; name: string; items: TemplateI
 export type Confidence = 'high' | 'medium' | 'low';
 
 export type EntryItem = {
+  nutritionEvidence?: NutritionEvidence;
   foodId?: string;
   recipeId?: string;
   name: string;
   grams: number;
   /** Set for products counted in pieces: what one piece is and its internal mass in grams. */
   unit?: { label: string; grams: number };
+  quantity?: EntryQuantity;
   /** Snapshot at save time; later food edits do not change past days. */
   nutrients: Nutrients;
   confidence?: Confidence;

@@ -49,7 +49,7 @@ export function AddSheet() {
               type="button"
               className={`${styles.tile} ${styles[`t-${key}`] ?? ''}`}
               disabled={off}
-              onClick={() => go(`${manual ?? path}${qs}`)}
+              onClick={() => go(`${manual ?? path}${qs}${key === 'manual' ? '&manual=1' : ''}`)}
             >
               <span className={styles.tileIcon}>
                 <Icon />
@@ -70,7 +70,10 @@ export function AddSheet() {
                   <span className={styles.freqName}>{f.name}</span>
                   <span className={styles.soon}>
                     {f.lastGrams ? `${f.lastGrams} г · ` : ''}
-                    {formatKcal(((f.lastGrams ?? 100) * f.per100g.kcal) / 100)} ккал
+                    {formatKcal(
+                      f.portion?.nutrients.kcal ?? ((f.lastGrams ?? 100) * f.per100g.kcal) / 100,
+                    )}
+                     ккал
                   </span>
                 </Link>
               </li>

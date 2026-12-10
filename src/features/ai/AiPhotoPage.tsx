@@ -8,6 +8,7 @@ import type { Nutrients } from '../../domain/types';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { labelToDraft, mealToDraft, mergeLabelReads } from '../../services/aiFood';
+import { searchWeb } from '../../services/webSearch';
 import { logFood } from '../../services/entries';
 import { checkLabelWithOff } from '../../services/offCheck';
 import { useReview } from '../../state/review';
@@ -84,16 +85,26 @@ function AiPhotoInner() {
         ];
         const read = labelToDraft(mergeLabelReads(labels), barcode);
         // A known barcode: compare with Open Food Facts (a short extra wait, never an error).
-        const check = await checkLabelWithOff(read.draft).catch(() => null);
+        const check = read.draft.portion
+          ? null
+          : await checkLabelWithOff(read.draft).catch(() => null);
         setProduct({
           ...read,
           ...(check ? { warnings: [...read.warnings, check.note] } : {}),
           ...(check?.alt ? { alt: check.alt } : {}),
         });
       } else {
-        setDraft(
-          await mealToDraft(repos, value.meal, target, { entrySource: 'ai_photo', aiRunId: runId }),
-        );
+        const branded = value.meal.items
+          .filter((item) => /[a-z«"“]|(?:пят[её]рочк|магнит|вкусвилл|лавка)/i.test(item.searchHint))
+          .slice(0, 2);
+        const found = await Promise.all(branded.map((item) => searchWeb(repos, item.searchHint)));
+        const refs = found.flatMap((result) => result?.sources ?? []);
+        const draft = await mealToDraft(repos, value.meal, target, {
+          entrySource: 'ai_photo',
+          aiRunId: runId,
+          refs,
+        });
+        setDraft({ ...draft, sources: refs });
         navigate('/review');
       }
     } catch (e) {
@@ -127,11 +138,19 @@ function AiPhotoInner() {
         <FoodForm
           key={`${product.draft.per100g.kcal}-${product.draft.per100g.protein}`}
           initial={product.draft}
+          allowPortion
           saveLabel={log ? ru.foods.saveAndLog : ru.foods.save}
           logger={{
             onLog: async (d, grams) => {
               const f = await repos.foods.add({ ...d, source: 'ai_label', verified: true });
-              await logFood(repos, f, grams, { date: target.date, time: target.time });
+              await logFood(
+                repos,
+                f,
+                grams,
+                { date: target.date, time: target.time },
+                'ai_photo',
+                f.portion ? 1 : undefined,
+              );
               toast({ text: ru.portion.added(f.name) });
               navigate('/', { replace: true });
             },

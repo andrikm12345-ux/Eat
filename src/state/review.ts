@@ -1,5 +1,13 @@
+import type { WebSource } from '../services/webSearch';
 import { create } from 'zustand';
-import type { Confidence, EntrySource, LocalDate, LocalTime, Nutrients } from '../domain/types';
+import type {
+  Confidence,
+  EntryItem,
+  EntrySource,
+  LocalDate,
+  LocalTime,
+  Nutrients,
+} from '../domain/types';
 import type { MemoryPart } from '../services/mealMemory';
 
 /** `memory`: the user's own phrase, saved before ("как в прошлый раз"). */
@@ -21,7 +29,9 @@ export type ReviewItem = {
   /** What the AI took for granted ("без сахара"), shown so the person can confirm or change it. */
   assumption?: string;
   /** The web page the numbers were taken from (source web). */
-  site?: { title: string; url: string };
+  site?: WebSource;
+  evidenceWarning?: string;
+  snapshot?: EntryItem;
   /** Alternative data source for this item (AI estimate ↔ catalog food). */
   alt?: {
     name: string;
@@ -37,7 +47,7 @@ const round2 = (v: number) => Math.round(v * 100) / 100;
 
 /** A hand-edited item is the user's own data: manual source, no link to a catalog food. */
 function asManual(i: ReviewItem, per100g: Nutrients): ReviewItem {
-  const { foodId: _dropped, ...rest } = i;
+  const { foodId: _dropped, site: _site, ...rest } = i;
   return { ...rest, per100g, source: 'manual' };
 }
 

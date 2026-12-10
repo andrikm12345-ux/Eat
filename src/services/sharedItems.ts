@@ -11,8 +11,24 @@ export type ShareSource =
   | { kind: 'template'; record: Template }
   | { kind: 'recipe'; record: Recipe };
 
-function foodSnapshot({ name, brand, barcode, unit, per100g, servings }: Food): SharedFood {
-  return { name, brand, barcode, unit, per100g, servings: servings ?? [] };
+function foodSnapshot({
+  name,
+  brand,
+  barcode,
+  unit,
+  per100g,
+  servings,
+  portion,
+}: Food): SharedFood {
+  return {
+    name,
+    brand,
+    barcode,
+    unit,
+    per100g,
+    servings: servings ?? [],
+    ...(portion ? { portion } : {}),
+  };
 }
 
 export async function makeSharedItem(r: Repos, source: ShareSource): Promise<SharedItem> {
@@ -21,10 +37,11 @@ export async function makeSharedItem(r: Repos, source: ShareSource): Promise<Sha
     return {
       kind: 'template',
       name: source.record.name,
-      items: (source.record.items ?? []).map(({ name, grams, snapshot }) => ({
+      items: (source.record.items ?? []).map(({ name, grams, snapshot, quantity }) => ({
         name,
         grams,
         snapshot: snapshot ?? emptyNutrients(),
+        ...(quantity ? { quantity } : {}),
       })),
     };
   }

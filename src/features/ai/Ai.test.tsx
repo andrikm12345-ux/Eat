@@ -339,8 +339,8 @@ describe('AI text flow', () => {
     expect(f.mock.calls.filter(([u]) => u === '/api/search')).toHaveLength(1);
     // Every item carries its own mark.
     expect(screen.getByText(ru.review.source.catalog)).toBeVisible();
-    expect(screen.getByText(ru.review.source.web)).toBeVisible();
-    expect(screen.getByText(ru.review.source.ai)).toBeVisible();
+    expect(screen.queryByText(ru.review.source.web)).not.toBeInTheDocument();
+    expect(screen.getAllByText(ru.review.source.ai)).toHaveLength(2);
     // The web item says which site its numbers came from.
     const site = await screen.findAllByRole('link', { name: 'shop.example' });
     expect(site.length).toBeGreaterThan(0);

@@ -34,9 +34,12 @@ export async function clarifyMeal(
   entrySource: 'ai_photo' | 'ai_text',
 ): Promise<ReviewDraft> {
   // Only a remark that names a brand or a product is worth a web search; "убери сыр" is not.
-  const web = remarkNamesProduct(note)
-    ? await searchWeb(r, `${items.map((i) => i.name).join(', ')}. ${note}`)
-    : null;
+  const url = note.match(/https:\/\/[^\s<>]+/i)?.[0];
+  const web = url
+    ? await searchWeb(r, url, fetch, { raw: true })
+    : remarkNamesProduct(note)
+      ? await searchWeb(r, `${items.map((i) => i.name).join(', ')}. ${note}`)
+      : null;
   const { value, runId } = await runAi(r, {
     kind: 'text',
     vision: false,

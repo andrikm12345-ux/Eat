@@ -118,7 +118,7 @@ describe('a product counted in pieces (tablets)', () => {
     expect(read('Валлетта')).toBe('Валлетта');
   });
 
-  it('the calories of a tablet are not "corrected" or warned about, those of food still are', () => {
+  it('the calories of a tablet are not "corrected" or warned about, food retains its printed calories and displays a warning', () => {
     const mk = (label: string) => {
       const r = validateLabel({
         name: 'x',
@@ -131,10 +131,10 @@ describe('a product counted in pieces (tablets)', () => {
     };
     const pill = mk('таблетка');
     expect(pill.draft.per100g.kcal).toBe(250);
-    expect(pill.warnings.some((w) => w.startsWith('Калории считались'))).toBe(false);
+    expect(pill.warnings.some((w) => w.includes('Оценка по БЖУ'))).toBe(false);
     const food = mk('порция');
-    expect(food.draft.per100g.kcal).toBe(130);
-    expect(food.warnings.some((w) => w.startsWith('Калории считались'))).toBe(true);
+    expect(food.draft.per100g.kcal).toBe(250);
+    expect(food.warnings.some((w) => w.includes('Оценка по БЖУ'))).toBe(true);
   });
 
   it('the vitamins of an ordinary food are folded away until asked for', async () => {

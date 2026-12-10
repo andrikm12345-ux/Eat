@@ -58,6 +58,7 @@ export const routes: RouteObject[] = [
       { path: 'add/barcode', lazy: lazyPage(() => import('./features/barcode/BarcodePage')) },
       { path: 'review', lazy: lazyPage(() => import('./features/review/ReviewPage')) },
       { path: 'add/repeat', lazy: lazyPage(() => import('./features/add/RepeatPage')) },
+      { path: 'planner', lazy: lazyPage(() => import('./features/planner/PlannerPage')) },
       { path: 'foods', lazy: lazyPage(() => import('./features/foods/FoodsPage')) },
       { path: 'foods/new', lazy: lazyPage(() => import('./features/foods/FoodEditPage')) },
       { path: 'foods/:id/edit', lazy: lazyPage(() => import('./features/foods/FoodEditPage')) },

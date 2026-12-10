@@ -1,7 +1,8 @@
-import type { Nutrients, Serving } from '../../domain/types';
+import type { EntryQuantity, FoodPortion, Nutrients, Serving } from '../../domain/types';
 
 export type SharedFood = {
   name: string;
+  portion?: FoodPortion;
   brand?: string;
   barcode?: string;
   unit?: string;
@@ -14,7 +15,7 @@ export type SharedItem =
   | {
       kind: 'template';
       name: string;
-      items: { name: string; grams: number; snapshot: Nutrients }[];
+      items: { name: string; grams: number; snapshot: Nutrients; quantity?: EntryQuantity }[];
     }
   | {
       kind: 'recipe';

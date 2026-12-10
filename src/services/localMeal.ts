@@ -1,3 +1,4 @@
+import { hasGramNutrition } from './portions';
 import { resolveGrams, parseMealText, type ParsedItem } from '../domain/mealText';
 import { buildIndex, search, similarity, type IndexedItem } from '../domain/search';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
@@ -44,7 +45,7 @@ export async function analyzeMealLocally(
   opts: { fetchImpl?: typeof fetch; online?: boolean; note?: string } = {},
 ): Promise<ReviewDraft> {
   const parsed = parseMealText(text);
-  const index = buildIndex(await r.foods.list());
+  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
   const byId = new Map(index.map((ix) => [ix.item.id, ix]));
   const mem = await loadMemory(r);
   const memory: MemoryPart[] = [];

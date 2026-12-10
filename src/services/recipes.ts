@@ -58,6 +58,18 @@ export function templateToDraft(t: Template, date: LocalDate, time: LocalTime): 
           ? scaleNutrients(i.snapshot ?? emptyNutrients(), (100 / i.grams) * 100)
           : (i.snapshot ?? emptyNutrients()),
       source: 'catalog',
+      ...(i.quantity
+        ? {
+            snapshot: {
+              name: i.name,
+              grams: i.grams,
+              nutrients: i.snapshot ?? emptyNutrients(),
+              quantity: i.quantity,
+              ...(i.foodId ? { foodId: i.foodId } : {}),
+              ...(i.recipeId ? { recipeId: i.recipeId } : {}),
+            },
+          }
+        : {}),
       ...(i.foodId ? { foodId: i.foodId } : {}),
       ...(i.recipeId ? { recipeId: i.recipeId } : {}),
     })),

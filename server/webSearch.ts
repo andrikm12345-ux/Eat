@@ -1,3 +1,5 @@
+import type { NutritionEvidence } from '../src/domain/types.js';
+import { readRetailCard, retailerDomains, safeWebUrl } from './retailEvidence.js';
 import { json, readJson } from './http.js';
 import { session } from './sharedAi.js';
 import type { Deps } from './types.js';
@@ -7,17 +9,32 @@ const MAX_QUERY = 300;
 const MAX_RESULTS = 4;
 const MAX_SNIPPET = 600;
 
-export type SearchHit = { title: string; url: string; content: string };
+export type SearchHit = {
+  title: string;
+  url: string;
+  content: string;
+  evidence?: NutritionEvidence;
+  variants?: NutritionEvidence[];
+};
 
 const dayOf = (now: number) => new Date(now).toISOString().slice(0, 10);
 
 /** Counts one search for this user today; false when the daily limit is used up. */
 async function takeQuota(d: Deps, userId: string, limit: number): Promise<boolean> {
   const path = `search-usage/${userId}/${dayOf(d.now())}.json`;
-  const used = Number((JSON.parse((await d.store.get(path)) ?? '{}') as { n?: number }).n ?? 0);
-  if (used >= limit) return false;
-  await d.store.put(path, JSON.stringify({ n: used + 1 }));
-  return true;
+  for (let i = 0; i < 5; i++) {
+    const previous = await d.store.get(path);
+    const used = Number((JSON.parse(previous ?? '{}') as { n?: number }).n ?? 0);
+    if (used >= limit) return false;
+    const next = JSON.stringify({ n: used + 1 });
+    if (d.store.compareAndSet) {
+      if (await d.store.compareAndSet([{ path, previous, next }])) return true;
+    } else {
+      await d.store.put(path, next);
+      return true;
+    }
+  }
+  return false;
 }
 
 /** GET → whether web search is configured (the key itself is never returned). */
@@ -33,22 +50,47 @@ export async function searchStatus(d: Deps, req: Request): Promise<Response> {
 export async function webSearch(d: Deps, req: Request): Promise<Response> {
   const s = await session(d, req);
   if (!s) return json({ error: 'unauthorized' }, 401);
-  if (!d.search) return json({ error: 'search_unavailable' }, 503);
   const body = await readJson(req);
   const query = typeof body?.query === 'string' ? body.query.trim().slice(0, MAX_QUERY) : '';
   if (query.length < 2) return json({ error: 'bad_request' }, 400);
+  const link = safeWebUrl(query);
+  if (link && !/\s/.test(query)) {
+    const limit = d.search?.dailyLimit ?? 12;
+    if (!s.admin && !(await takeQuota(d, s.userId, limit)))
+      return json({ error: 'search_daily_limit', limit }, 429);
+    const variants = await readRetailCard(link.href, d.fetchImpl ?? fetch, d.now());
+    const [first] = variants;
+    return json({
+      results: first
+        ? [
+            {
+              title: first.name,
+              url: first.url,
+              content: '',
+              variants,
+              ...(variants.length === 1 ? { evidence: first } : {}),
+            },
+          ]
+        : [],
+    });
+  }
+  if (!d.search) return json({ error: 'search_unavailable' }, 503);
   if (!s.admin && !(await takeQuota(d, s.userId, d.search.dailyLimit)))
     return json({ error: 'search_daily_limit', limit: d.search.dailyLimit }, 429);
 
+  const domains = retailerDomains(query);
+  const fetchImpl = d.fetchImpl ?? fetch;
   let upstream: Response;
   try {
     upstream = await (d.fetchImpl ?? fetch)(ENDPOINT, {
       method: 'POST',
+      signal: AbortSignal.timeout(4500),
       headers: { authorization: `Bearer ${d.search.apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         query,
         search_depth: 'basic',
-        max_results: MAX_RESULTS,
+        max_results: domains.length ? 7 : MAX_RESULTS,
+        ...(domains.length ? { include_domains: domains } : {}),
         include_answer: false,
       }),
     });
@@ -64,12 +106,25 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   }
   const results: SearchHit[] = (Array.isArray(raw.results) ? raw.results : [])
     .map((r) => r as Record<string, unknown>)
-    .filter((r) => typeof r.url === 'string' && typeof r.content === 'string')
-    .slice(0, MAX_RESULTS)
+    .filter(
+      (r) => typeof r.url === 'string' && !!safeWebUrl(r.url) && typeof r.content === 'string',
+    )
+    .slice(0, domains.length ? 7 : MAX_RESULTS)
     .map((r) => ({
       title: String(r.title ?? '').slice(0, 160),
       url: String(r.url),
       content: String(r.content).slice(0, MAX_SNIPPET),
     }));
+  const ordered = [
+    ...results.filter((hit) => retailerDomains(hit.url).length),
+    ...results.filter((hit) => !retailerDomains(hit.url).length),
+  ];
+  await Promise.all(
+    ordered.slice(0, 2).map(async (hit) => {
+      const variants = await readRetailCard(hit.url, fetchImpl, d.now());
+      if (variants.length === 1 && variants[0]) hit.evidence = variants[0];
+      else if (variants.length > 1) hit.variants = variants;
+    }),
+  );
   return json({ results });
 }

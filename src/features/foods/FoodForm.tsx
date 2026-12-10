@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatGrams, formatKcal } from '../../domain/format';
-import { atwaterKcal, isKcalInconsistent, scaleNutrients } from '../../domain/nutrients';
+import {
+  atwaterKcal,
+  emptyNutrients,
+  isKcalInconsistent,
+  scaleNutrients,
+} from '../../domain/nutrients';
 import type { Food, Nutrients, Serving } from '../../domain/types';
+import { per100FromPortion } from '../../services/portions';
 import { ru } from '../../i18n/ru';
 import { isValidEan } from '../../domain/ean';
 import { LABEL_MICRO_KEYS } from '../../ai/validators';
@@ -28,6 +34,9 @@ export type FoodDraft = {
   brand?: string | undefined;
   barcode?: string | undefined;
   per100g: Partial<Nutrients>;
+  portion?: Food['portion'];
+  manufacturer?: string;
+  category?: string;
   servings: Serving[];
   unit?: string | undefined;
   store?: string | undefined;
@@ -35,7 +44,10 @@ export type FoodDraft = {
   priceGrams?: number | undefined;
 };
 
-type Saved = Pick<Food, 'name' | 'per100g' | 'servings'> & {
+export type SavedFood = Pick<Food, 'name' | 'per100g' | 'servings'> & {
+  portion?: Food['portion'];
+  manufacturer?: string;
+  category?: string;
   brand?: string;
   barcode?: string;
   unit?: string;
@@ -63,25 +75,46 @@ export function FoodForm({
   saveLabel = t.save,
   extraActions,
   logger,
+  allowPortion = false,
 }: {
   initial: FoodDraft;
   /** Shops entered before, offered as quick choices. */
   stores?: string[];
-  onSave: (d: Saved) => void | Promise<void>;
+  onSave: (d: SavedFood) => void | Promise<void>;
   saveLabel?: string;
   extraActions?: React.ReactNode;
+  allowPortion?: boolean;
   /**
    * Adds a "how much did you eat" block: the portion is recalculated from the per-100 g values
    * as the grams change, and one button saves the food and logs it.
    */
   logger?: {
-    onLog: (d: Saved, grams: number) => void | Promise<void>;
+    onLog: (
+      d: SavedFood,
+      grams: number,
+      opts?: { save: boolean; snapshot: Nutrients },
+    ) => void | Promise<void>;
+    both?: boolean;
   };
 }) {
   const [name, setName] = useState(initial.name);
   const [brand, setBrand] = useState(initial.brand ?? '');
   const [barcode, setBarcode] = useState(initial.barcode ?? '');
-  const [n, setN] = useState<Partial<Record<string, number | null>>>({ ...initial.per100g });
+  const [mode, setMode] = useState<'100' | 'portion'>(initial.portion ? 'portion' : '100');
+  const [measure, setMeasure] = useState<'g' | 'ml' | 'piece' | 'serving'>(
+    initial.portion?.kind ?? 'g',
+  );
+  const [size, setSize] = useState<number | null>(initial.portion?.grams ?? null);
+  const [volume, setVolume] = useState<number | null>(initial.portion?.milliliters ?? null);
+  const [label, setLabel] = useState(initial.portion?.label ?? '');
+  const [manufacturer, setManufacturer] = useState(initial.manufacturer ?? '');
+  const [category, setCategory] = useState(initial.category ?? '');
+  const [n, setN] = useState<Partial<Record<string, number | null>>>({
+    ...(initial.portion?.nutrients ?? initial.per100g),
+  });
+  const [busy, setBusy] = useState(false);
+  const saving = useRef(false);
+  const drafts = useRef<Partial<Record<'100' | 'portion', typeof n>>>({});
   const [servings, setServings] = useState<{ label: string; grams: number | null }[]>(
     initial.servings,
   );
@@ -136,11 +169,48 @@ export function FoodForm({
 
   const macros = { protein: val('protein') ?? 0, fat: val('fat') ?? 0, carbs: val('carbs') ?? 0 };
   const kcal = val('kcal') ?? atwaterKcal(macros);
-  const per100g: Nutrients = { ...macros, kcal };
+  const entered: Nutrients = { ...macros, kcal };
   for (const [k, v] of Object.entries(n)) {
-    if (typeof v === 'number' && !(k in per100g)) per100g[k] = v;
+    if (typeof v === 'number' && !(k in entered)) entered[k] = v;
   }
-  const inconsistent = val('kcal') !== null && isKcalInconsistent(per100g);
+  const actual = allowPortion && mode === 'portion';
+  const mass = size !== null && Number.isFinite(size) && size > 0 ? size : undefined;
+  const ml = volume !== null && Number.isFinite(volume) && volume > 0 ? volume : undefined;
+  const canConvert = mass !== undefined && measure !== 'ml';
+  const normalized = actual ? (canConvert ? per100FromPortion(entered, mass) : undefined) : entered;
+  const per100g = normalized ?? emptyNutrients();
+  const inconsistent = val('kcal') !== null && isKcalInconsistent(entered);
+  function switchMode(next: '100' | 'portion') {
+    if (next === mode) return;
+    drafts.current[mode] = n;
+    if (mass && measure !== 'ml') {
+      const multiplier = next === 'portion' ? mass / 100 : 100 / mass;
+      setN((previous) =>
+        Object.fromEntries(
+          Object.entries(previous).map(([key, value]) => [
+            key,
+            typeof value === 'number' ? value * multiplier : value,
+          ]),
+        ),
+      );
+    } else setN(drafts.current[next] ?? {});
+    setMode(next);
+  }
+  const portionLabel =
+    measure === 'g'
+      ? 'порция'
+      : measure === 'ml'
+        ? label.trim() || 'порция'
+        : label.trim() || (measure === 'piece' ? 'шт.' : 'порция');
+  const unitPortion: Food['portion'] = actual
+    ? {
+        kind: measure === 'g' ? 'serving' : measure,
+        label: portionLabel,
+        nutrients: entered,
+        ...(mass === undefined || measure === 'ml' ? {} : { grams: mass }),
+        ...(ml === undefined || measure === 'g' ? {} : { milliliters: ml }),
+      }
+    : undefined;
   // A serving needs grams. Without a name it is called "порция" (it used to be dropped silently);
   // a named serving without grams stops the saving and says so.
   const withGrams = servings.filter((s) => s.grams && s.grams > 0);
@@ -154,37 +224,68 @@ export function FoodForm({
   const isSupplement = byPiece || pieceLike || readMicros.length > 0;
   const noGrams = servings.find((s) => s.label.trim() && !(s.grams && s.grams > 0));
   const nameOk = name.trim().length > 0;
-  const kcalOk = kcal >= 0 && kcal <= 900;
-  const macrosOk = macros.protein + macros.fat + macros.carbs <= 100.5;
-  const valid = nameOk && kcalOk && macrosOk && !noGrams && !priceNeedsGrams;
+  const amountsOk = Object.values(n).every((v) => v == null || (Number.isFinite(v) && v >= 0));
+  const kcalOk = amountsOk && kcal >= 0 && (!normalized || normalized.kcal <= 900);
+  const macrosOk = !normalized || normalized.protein + normalized.fat + normalized.carbs <= 100.5;
+  const sizeOk = !actual || (measure === 'g' ? !!mass : measure === 'ml' ? !!ml : true);
+  const valuesKnown =
+    !actual || ['kcal', 'protein', 'fat', 'carbs'].every((key) => val(key) !== null);
+  const valid =
+    nameOk && kcalOk && macrosOk && sizeOk && valuesKnown && !noGrams && !priceNeedsGrams;
   /** What is missing, said under the disabled save button. */
   const problem = !nameOk
     ? t.needName
-    : !kcalOk
-      ? t.kcalRange
-      : !macrosOk
-        ? t.macrosRange
-        : noGrams
-          ? t.servingNeedsGrams(noGrams.label.trim())
-          : priceNeedsGrams
-            ? t.packNeedsGrams
-            : null;
-  const eatenGrams = pieceServing ? (pieces ?? 0) * pieceServing.grams : (grams ?? 0);
-  const portion = scaleNutrients(per100g, eatenGrams);
-  const gramsOk = pieceServing
-    ? pieces !== null && pieces > 0 && pieces <= 1000
-    : grams !== null && grams > 0 && grams < 5000;
+    : !valuesKnown
+      ? 'Укажите калории и все три значения БЖУ для порции.'
+      : !sizeOk
+        ? 'Укажите размер порции больше нуля.'
+        : !kcalOk
+          ? t.kcalRange
+          : !macrosOk
+            ? t.macrosRange
+            : noGrams
+              ? t.servingNeedsGrams(noGrams.label.trim())
+              : priceNeedsGrams
+                ? t.packNeedsGrams
+                : null;
+  const eatenGrams = actual
+    ? (unitPortion?.grams ?? 0)
+    : pieceServing
+      ? (pieces ?? 0) * pieceServing.grams
+      : (grams ?? 0);
+  const portion = actual ? entered : scaleNutrients(per100g, eatenGrams);
+  const gramsOk = actual
+    ? sizeOk
+    : pieceServing
+      ? pieces !== null && pieces > 0 && pieces <= 1000
+      : grams !== null && grams > 0 && grams < 5000;
   const code = barcode.trim();
   const record = () => ({
     name: name.trim(),
     per100g,
     servings: validServings,
+    ...(unitPortion ? { portion: unitPortion } : {}),
+    ...(manufacturer.trim() ? { manufacturer: manufacturer.trim() } : {}),
+    ...(category.trim() ? { category: category.trim() } : {}),
     ...(brand.trim() ? { brand: brand.trim() } : {}),
     ...(barcode.trim() ? { barcode: barcode.trim() } : {}),
     ...(byPiece && validServings[0] ? { unit: validServings[0].label } : {}),
     ...(store.trim() ? { store: store.trim() } : {}),
     ...(price !== null && price > 0 && priceGrams && priceGrams > 0 ? { price, priceGrams } : {}),
   });
+  async function submit(action: 'save' | 'log' | 'both') {
+    if (saving.current || !valid || (action !== 'save' && !gramsOk)) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      if (action === 'save') await onSave(record());
+      else
+        await logger?.onLog(record(), eatenGrams, { save: action === 'both', snapshot: portion });
+    } finally {
+      saving.current = false;
+      setBusy(false);
+    }
+  }
   const codeSuspicious = [8, 12, 13].includes(code.length) && !isValidEan(code);
 
   return (
@@ -192,6 +293,12 @@ export function FoodForm({
       <Card>
         <TextField label={t.name} value={name} onChange={setName} autoFocus={!initial.name} />
         <TextField label={t.brand} value={brand} onChange={setBrand} />
+        {allowPortion && (
+          <Row>
+            <TextField label="Производитель" value={manufacturer} onChange={setManufacturer} />
+            <TextField label="Категория" value={category} onChange={setCategory} />
+          </Row>
+        )}
         <TextField
           label={t.barcode}
           value={barcode}
@@ -224,7 +331,54 @@ export function FoodForm({
           <p className={styles.portionMacros}>{t.pricePer100(formatRub(per100Price))}</p>
         )}
       </Card>
-      <Card title={t.per100}>
+      <Card title={actual ? 'КБЖУ всей порции' : t.per100}>
+        {allowPortion && (
+          <>
+            <Chips
+              label="Основа расчёта"
+              value={mode}
+              onChange={switchMode}
+              options={[
+                { value: '100', label: 'На 100 г' },
+                { value: 'portion', label: 'На мою порцию' },
+              ]}
+            />
+            {actual && (
+              <>
+                <Chips
+                  label="Единица порции"
+                  value={measure}
+                  onChange={setMeasure}
+                  options={[
+                    { value: 'g', label: 'Граммы' },
+                    { value: 'ml', label: 'Миллилитры' },
+                    { value: 'piece', label: 'Штуки' },
+                    { value: 'serving', label: 'Своя порция' },
+                  ]}
+                />
+                {measure !== 'g' && (
+                  <TextField label="Название одной порции" value={label} onChange={setLabel} />
+                )}
+                {measure !== 'ml' && (
+                  <NumberField
+                    label={measure === 'g' ? 'Вес порции' : 'Вес одной единицы, если известен'}
+                    suffix="г"
+                    value={size}
+                    onChange={setSize}
+                  />
+                )}
+                {measure !== 'g' && (
+                  <NumberField
+                    label={measure === 'ml' ? 'Объём порции' : 'Объём одной единицы, если известен'}
+                    suffix="мл"
+                    value={volume}
+                    onChange={setVolume}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
         <NumberField
           label={t.kcal}
           suffix={ru.units.kcal}
@@ -315,7 +469,7 @@ export function FoodForm({
       )}
       {logger && (
         <Card title={t.eatenTitle}>
-          {pieceServing ? (
+          {actual ? null : pieceServing ? (
             <NumberField
               label={t.eatenPieces(pieceServing.label)}
               suffix={pieceServing.label}
@@ -330,7 +484,7 @@ export function FoodForm({
               onChange={setGrams}
             />
           )}
-          {validServings.length > 0 && !pieceServing && (
+          {!actual && validServings.length > 0 && !pieceServing && (
             <Chips
               label={t.servings}
               value={grams}
@@ -367,9 +521,9 @@ export function FoodForm({
         {logger && (
           <Button
             block
-            disabled={!valid || !gramsOk}
+            disabled={busy || !valid || !gramsOk}
             hint={problem ?? (gramsOk ? null : t.needGrams)}
-            onClick={() => void logger.onLog(record(), Math.round(eatenGrams * 10) / 10)}
+            onClick={() => void submit('log')}
           >
             {t.addToDiary}
           </Button>
@@ -377,12 +531,22 @@ export function FoodForm({
         <Button
           block
           variant={logger ? 'secondary' : 'primary'}
-          disabled={!valid}
+          disabled={busy || !valid}
           hint={logger ? null : problem}
-          onClick={() => void onSave(record())}
+          onClick={() => void submit('save')}
         >
           {logger ? t.onlySave : saveLabel}
         </Button>
+        {logger?.both && (
+          <Button
+            block
+            variant="secondary"
+            disabled={busy || !valid || !gramsOk}
+            onClick={() => void submit('both')}
+          >
+            {t.saveAndLog}
+          </Button>
+        )}
         {extraActions}
       </div>
     </>

@@ -1,9 +1,17 @@
+import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+import { normalizeSearch } from '../../domain/text';
+import { sumNutrients } from '../../domain/nutrients';
+import { formatKcal, formatGrams } from '../../domain/format';
+import { itemFromFood } from '../../services/entries';
+import { amountLabel, portionItem } from '../../services/portions';
+import { useAddTarget } from '../add/addTarget';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Food } from '../../domain/types';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { toast } from '../../state/ui';
-import { LinkButton } from '../../ui/kit';
+import { Button, Card, LinkButton, NumberField, Row, TextField } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { FoodRow } from '../add/FoodRow';
 import { ShareItemButton } from '../friends/ShareItemButton';
@@ -19,6 +27,15 @@ async function removeFood(f: Food) {
 }
 
 export default function FoodsPage() {
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState('name');
+  const [category, setCategory] = useState('');
+  const [basket, setBasket] = useState<Record<string, number | null>>({});
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const [mealLabel, setMealLabel] = useState('');
+  const target = useAddTarget();
+  const navigate = useNavigate();
   const foods = useLiveQuery(
     async () =>
       (await repos.foods.list())
@@ -26,12 +43,60 @@ export default function FoodsPage() {
         .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
     [],
   );
+  const visible = (foods ?? []).filter(
+    (food) =>
+      (!category || food.category === category) &&
+      (sort !== 'favorite' || food.favorite) &&
+      normalizeSearch([food.name, food.brand, food.manufacturer, food.barcode].join(' ')).includes(
+        normalizeSearch(query),
+      ),
+  );
+  if (sort === 'frequent') visible.sort((a, b) => b.useCount - a.useCount);
+  if (sort === 'recent')
+    visible.sort((a, b) => (b.lastUsedAt ?? '').localeCompare(a.lastUsedAt ?? ''));
+  const unit = (f: Food) => f.portion?.label ?? (f.unit || 'г');
+  const step = (f: Food) => (f.portion || f.unit ? 1 : 10);
+  function makeItem(f: Food, count: number) {
+    if (f.portion) return portionItem(f, f.portion, count);
+    const serving = f.unit ? f.servings.find((s) => s.label === f.unit) : undefined;
+    const item = itemFromFood(f, count * (serving?.grams ?? 1));
+    if (serving) item.quantity = { count, unit: serving.label, gramsPerUnit: serving.grams };
+    return item;
+  }
+  const selection = (foods ?? []).flatMap((f) => {
+    const count = basket[f.id];
+    return count && count > 0 && count < 10000 ? [makeItem(f, count)] : [];
+  });
+  const totals = sumNutrients(selection.map((i) => i.nutrients));
+  async function logSelection() {
+    if (submitting.current || selection.length === 0) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await repos.db.transaction('rw', repos.db.entries, repos.db.foods, async () => {
+        await repos.entries.add({
+          date: target.date,
+          time: target.time,
+          mealLabel: mealLabel.trim() || undefined,
+          source: 'catalog',
+          items: selection,
+        });
+        for (const item of selection)
+          if (item.foodId) await repos.foods.markUsed(item.foodId, item.grams);
+      });
+      toast({ text: 'Продукты добавлены в дневник' });
+      navigate('/');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
   return (
     <Page title={ru.foods.title}>
       {foods === undefined && <Loading />}
       {foods && foods.length > 0 && (
         <div className={styles.actions}>
-          <LinkButton to="/foods/new">{ru.foods.new}</LinkButton>
+          <LinkButton to={`/foods/new${target.qs}`}>{ru.foods.new}</LinkButton>
         </div>
       )}
       {foods && foods.length === 0 && (
@@ -41,18 +106,114 @@ export default function FoodsPage() {
           action={{ label: ru.foods.new, to: '/foods/new' }}
         />
       )}
-      {foods && foods.length > 0 && (
+      {!!foods?.length && (
+        <Card>
+          <TextField label="Поиск по моим продуктам" value={query} onChange={setQuery} />
+          <Row>
+            <label>
+              Сортировка{' '}
+              <select
+                className={styles.input}
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value="name">По названию</option>
+                <option value="recent">Недавние</option>
+                <option value="frequent">Частые</option>
+                <option value="favorite">Избранное</option>
+              </select>
+            </label>
+            <label>
+              Категория{' '}
+              <select
+                className={styles.input}
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="">Все</option>
+                {[...new Set(foods.flatMap((f) => (f.category ? [f.category] : [])))]
+                  .sort()
+                  .map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+              </select>
+            </label>
+          </Row>
+        </Card>
+      )}
+      {!!foods?.length && visible.length === 0 && (
+        <p className={styles.muted}>Продукты не найдены</p>
+      )}
+      {!!visible.length && (
         <ul className={styles.list}>
-          {foods.map((f) => (
-            <FoodRow
-              key={f.id}
-              food={f}
-              to={`/foods/${f.id}/edit`}
-              onDelete={removeFood}
-              action={<ShareItemButton source={{ kind: 'food', record: f }} />}
-            />
+          {visible.map((f) => (
+            <li key={f.id} className={styles.catalogCard}>
+              <ul className={styles.catalogRow}>
+                <FoodRow
+                  food={f}
+                  to={`/foods/${f.id}/edit`}
+                  onDelete={removeFood}
+                  action={<ShareItemButton source={{ kind: 'food', record: f }} />}
+                />
+              </ul>
+              <div className={styles.catalogControls}>
+                <Button
+                  variant="text"
+                  aria-pressed={!!f.favorite}
+                  aria-label={`Избранное: ${f.name}`}
+                  onClick={() => void repos.foods.edit(f.id, { favorite: !f.favorite })}
+                >
+                  {f.favorite ? '★' : '☆'}
+                </Button>
+                <Button
+                  variant="secondary"
+                  aria-label={`Уменьшить: ${f.name}`}
+                  disabled={!basket[f.id]}
+                  onClick={() =>
+                    setBasket({ ...basket, [f.id]: Math.max(0, (basket[f.id] ?? 0) - step(f)) })
+                  }
+                >
+                  −
+                </Button>
+                <NumberField
+                  label="Количество"
+                  ariaLabel={`Количество: ${f.name}`}
+                  value={basket[f.id] ?? 0}
+                  suffix={unit(f)}
+                  onChange={(v) => setBasket({ ...basket, [f.id]: v })}
+                />
+                <Button
+                  variant="secondary"
+                  aria-label={`Увеличить: ${f.name}`}
+                  onClick={() =>
+                    setBasket({ ...basket, [f.id]: Math.max(0, basket[f.id] ?? 0) + step(f) })
+                  }
+                >
+                  +
+                </Button>
+              </div>
+            </li>
           ))}
         </ul>
+      )}
+      {!!selection.length && (
+        <Card title="Выбрано">
+          <ul>
+            {selection.map((i) => (
+              <li key={i.foodId}>
+                {i.name} · {amountLabel(i)}
+              </li>
+            ))}
+          </ul>
+          <p>
+            {formatKcal(totals.kcal)} ккал · Б {formatGrams(totals.protein)} · Ж{' '}
+            {formatGrams(totals.fat)} · У {formatGrams(totals.carbs)}
+          </p>
+          <TextField label="Приём пищи" value={mealLabel} onChange={setMealLabel} />
+          <Button block disabled={busy} onClick={() => void logSelection()}>
+            Добавить выбранное
+          </Button>
+        </Card>
       )}
     </Page>
   );

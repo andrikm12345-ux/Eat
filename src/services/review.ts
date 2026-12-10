@@ -9,7 +9,8 @@ import { rememberParts } from './mealMemory';
 const pieceServings = (i: ReviewItem) =>
   i.piece && i.piece.grams > 0 ? [{ label: PIECE_LABEL, grams: i.piece.grams }] : [];
 
-const nutrientsOf = (i: ReviewItem) => scaleNutrients(i.per100g, i.grams);
+export const reviewNutrients = (i: ReviewItem) =>
+  i.snapshot?.nutrients ?? scaleNutrients(i.per100g, i.grams);
 
 /**
  * Persists reviewed items as one diary entry. Items whose key is in `remember` are the
@@ -28,9 +29,13 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
       if (i.foodId || !keep.has(i.key)) continue;
       const key = foodSearchKey(i.name);
       const same = (await repos.foods.list()).find(
-        (f) => f.source === 'user' && f.searchKey === key,
+        (f) =>
+          f.source === 'user' &&
+          (bound ? f.barcode === bound : f.searchKey === key && !f.barcode && !f.brand),
       );
-      if (same) {
+      if (same?.verified) {
+        foodIds.set(i.key, same.id);
+      } else if (same) {
         const others = same.servings.filter((s) => s.label !== PIECE_LABEL);
         const piece = pieceServings(i);
         await repos.foods.edit(same.id, {
@@ -46,6 +51,14 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
           per100g: i.per100g,
           servings: pieceServings(i),
           source: 'user',
+          ...(i.site?.evidence
+            ? {
+                nutritionEvidence: i.site.evidence,
+                ...(i.site.evidence.manufacturer
+                  ? { manufacturer: i.site.evidence.manufacturer }
+                  : {}),
+              }
+            : {}),
           verified: true,
           ...(bound ? { barcode: bound } : {}),
         });
@@ -53,13 +66,24 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
       }
     }
     const items: EntryItem[] = d.items.map((i) => {
+      if (i.snapshot) return i.snapshot;
       const foodId = i.foodId ?? foodIds.get(i.key);
       return {
         ...(foodId ? { foodId } : {}),
         ...(i.recipeId ? { recipeId: i.recipeId } : {}),
         name: i.name,
         grams: i.grams,
-        nutrients: nutrientsOf(i),
+        nutrients: reviewNutrients(i),
+        ...(i.site?.evidence ? { nutritionEvidence: i.site.evidence } : {}),
+        ...(i.piece && i.piece.grams > 0
+          ? {
+              quantity: {
+                count: i.grams / i.piece.grams,
+                unit: 'шт.',
+                gramsPerUnit: i.piece.grams,
+              },
+            }
+          : {}),
         ...(i.confidence ? { confidence: i.confidence } : {}),
       };
     });

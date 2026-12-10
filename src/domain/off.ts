@@ -1,9 +1,10 @@
 import { withKcal } from './nutrients';
-import type { Nutrients, Serving } from './types';
+import type { FoodPortion, Nutrients, Serving } from './types';
 
 /** Food draft produced from external sources (OFF, AI label) before user review. */
 export type FoodDraft = {
   name: string;
+  portion?: FoodPortion;
   brand?: string;
   barcode?: string;
   per100g: Nutrients;

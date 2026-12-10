@@ -241,7 +241,7 @@ export type LabelResult = {
     salt?: number;
   } & Partial<Record<(typeof LABEL_MICRO_KEYS)[number], number>>;
   /** What the numbers are given for: 100 g, or one serving / tablet (then the app converts them). */
-  per?: 'serving';
+  per?: 'serving' | '100ml';
   serving: { label: string; grams: number } | null;
   confidence: Confidence;
   warnings: string[];
@@ -252,8 +252,16 @@ const strOrNull = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() 
 export function validateLabel(data: unknown): Valid<LabelResult> {
   const errors: string[] = [];
   if (!isObj(data)) return { ok: false, errors: ['корень: нужен объект'] };
+  const printed = isObj(data.per100g) ? data.per100g : null;
+  const energyKj = data.energyKj;
   const n = per100(
-    data.per100g,
+    printed &&
+      printed.kcal == null &&
+      typeof energyKj === 'number' &&
+      Number.isFinite(energyKj) &&
+      energyKj >= 0
+      ? { ...printed, kcal: energyKj / 4.184 }
+      : data.per100g,
     'per100g',
     errors,
     ['kcal', 'protein', 'fat', 'carbs'],
@@ -286,7 +294,7 @@ export function validateLabel(data: unknown): Valid<LabelResult> {
       brand: strOrNull(data.brand),
       barcode: strOrNull(data.barcode),
       per100g: n as LabelResult['per100g'],
-      ...(data.per === 'serving' ? { per: 'serving' as const } : {}),
+      ...(data.per === 'serving' || data.per === '100ml' ? { per: data.per } : {}),
       serving,
       confidence: data.confidence as Confidence,
       warnings: Array.isArray(data.warnings)

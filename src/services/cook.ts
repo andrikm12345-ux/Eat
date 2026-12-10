@@ -1,3 +1,4 @@
+import { hasGramNutrition } from './portions';
 import {
   PROMPT_COOK_IDEAS,
   PROMPT_COOK_STEPS,
@@ -175,7 +176,7 @@ export async function withoutMadeUp(r: Repos, ideas: DishIdea[]): Promise<DishId
 
 /** Asks the AI for dishes, checks them against the pantry and ranks them. */
 export async function suggestDishes(r: Repos, req: CookRequest): Promise<CookResult> {
-  const index = buildIndex(await r.foods.list());
+  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
   const resolvedOf = new Map<DishIdea, ResolvedIngredient[]>();
   const resolve = (idea: DishIdea) => {
     let v = resolvedOf.get(idea);

@@ -10,6 +10,8 @@ import {
   IconRepeat,
   IconSearch,
   IconText,
+  IconTag,
+  IconPlus,
 } from '../../ui/icons';
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
@@ -20,6 +22,8 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
  */
 export const ADD_TILES = [
   { key: 'search', path: '/add/search', Icon: IconSearch },
+  { key: 'personal', path: '/foods', Icon: IconTag },
+  { key: 'manual', path: '/foods/new', Icon: IconPlus },
   { key: 'barcode', path: '/add/barcode', Icon: IconBarcode },
   { key: 'textAi', path: '/add/ai-text', Icon: IconText },
   {

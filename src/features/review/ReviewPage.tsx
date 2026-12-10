@@ -1,16 +1,18 @@
+import { amountLabel, rescaleQuantity } from '../../services/portions';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { formatGrams, formatKcal } from '../../domain/format';
-import { scaleNutrients, sumNutrients } from '../../domain/nutrients';
+import type { NutritionEvidence } from '../../domain/types';
+import { sumNutrients } from '../../domain/nutrients';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { saveAsTemplate } from '../../services/entries';
 import { ACCOUNT } from '../../services/account';
 import { clarifyMeal } from '../../services/aiClarify';
 import { additionItem, isDrink, type Addition } from '../../services/drinkAdditions';
-import { hostOf } from '../../services/webSearch';
-import { correctedKeys, saveReview } from '../../services/review';
+import { hostOf, searchWeb } from '../../services/webSearch';
+import { correctedKeys, reviewNutrients, saveReview } from '../../services/review';
 import {
   swapAlt,
   useReview,
@@ -54,8 +56,6 @@ const dropAssumption = (i: ReviewItem): ReviewItem => {
   return rest;
 };
 
-const nutrientsOf = (i: ReviewItem) => scaleNutrients(i.per100g, i.grams);
-
 function Review({ initial }: { initial: ReviewDraft }) {
   const navigate = useNavigate();
   const setDraft = useReview((s) => s.setDraft);
@@ -72,6 +72,8 @@ function Review({ initial }: { initial: ReviewDraft }) {
   const [clarifying, setClarifying] = useState(false);
   const [clarifyError, setClarifyError] = useState<string | null>(null);
   const [remember, setRemember] = useState(true);
+  const [keep, setKeep] = useState<Set<string>>(() => new Set());
+  const saving = useRef(false);
   const cfg = useAiConfig();
   const [date, setD] = useState(initial.date);
   const [time, setTime] = useState(initial.time);
@@ -85,33 +87,40 @@ function Review({ initial }: { initial: ReviewDraft }) {
     [initial.aiRunId],
   );
   const isAdmin = useLiveQuery(() => repos.settings.get<boolean>(ACCOUNT.aiAdmin, false), []);
-  const totals = sumNutrients(items.map(nutrientsOf));
-  const valid = items.length > 0 && items.every((i) => i.grams > 0);
+  const totals = sumNutrients(items.map(reviewNutrients));
+  const valid =
+    items.length > 0 &&
+    items.every((i) => (i.snapshot?.quantity ? i.snapshot.quantity.count > 0 : i.grams > 0));
   const update = (key: string, patch: Partial<ReviewItem>) =>
     setItems((list) => list.map((i) => (i.key === key ? { ...i, ...patch } : i)));
   const edit = (key: string, fn: (i: ReviewItem) => ReviewItem) =>
     setItems((list) => list.map((i) => (i.key === key ? fn(i) : i)));
 
   async function save(template?: string) {
-    if (!valid) return;
-    const fixed = correctedKeys(baseline, items);
-    const e = await saveReview(
-      {
-        ...initial,
-        items,
-        date,
-        time,
-        ...(notes ? { notes } : {}),
-        ...(runId ? { aiRunId: runId } : {}),
-      },
-      remember ? { remember: new Set(fixed) } : {},
-    );
-    if (template) await saveAsTemplate(repos, e, template);
-    setDraft(null);
-    setDate(date);
-    const extra = remember && fixed.length > 0 ? ` · ${t.remembered}` : '';
-    toast({ text: template ? `${t.saved} · ${ru.today.templateSaved}` : `${t.saved}${extra}` });
-    navigate('/', { replace: true });
+    if (!valid || saving.current) return;
+    saving.current = true;
+    try {
+      const fixed = correctedKeys(baseline, items);
+      const e = await saveReview(
+        {
+          ...initial,
+          items,
+          date,
+          time,
+          ...(notes ? { notes } : {}),
+          ...(runId ? { aiRunId: runId } : {}),
+        },
+        remember || keep.size ? { remember: new Set([...keep, ...(remember ? fixed : [])]) } : {},
+      );
+      if (template) await saveAsTemplate(repos, e, template);
+      setDraft(null);
+      setDate(date);
+      const extra = remember && fixed.length > 0 ? ` · ${t.remembered}` : '';
+      toast({ text: template ? `${t.saved} · ${ru.today.templateSaved}` : `${t.saved}${extra}` });
+      navigate('/', { replace: true });
+    } finally {
+      saving.current = false;
+    }
   }
 
   /** A drink's add-on becomes its own line under the drink; "no sugar" only confirms the guess. */
@@ -177,6 +186,11 @@ function Review({ initial }: { initial: ReviewDraft }) {
           ))}
         </Notice>
       )}
+      {initial.analysis === 'ai' && !items.some((i) => i.site?.evidence) && (
+        <Notice tone="info">
+          Интернет-источник КБЖУ не подтверждён. Для оценок ИИ сверьте значения.
+        </Notice>
+      )}
       {initial.analysis === 'local' && <Notice tone="info">{t.byCatalog}</Notice>}
       {initial.analysis === 'local' && upgrade && (
         <Card>
@@ -188,7 +202,27 @@ function Review({ initial }: { initial: ReviewDraft }) {
       )}
       {items.some((i) => i.source === 'off') && <Notice tone="info">{t.unverified}</Notice>}
       {items.map((i) => {
-        const n = nutrientsOf(i);
+        const n = reviewNutrients(i);
+        const snapshot = i.snapshot;
+        const quantity = snapshot?.quantity;
+        if (snapshot && quantity) {
+          return (
+            <Card key={i.key}>
+              <p>
+                {i.name} · {amountLabel(snapshot)}
+              </p>
+              <NumberField
+                label={quantity.unit}
+                min={0.01}
+                value={quantity.count}
+                onChange={(count) =>
+                  update(i.key, { snapshot: rescaleQuantity(snapshot, count ?? 0) })
+                }
+              />
+              <p>{formatKcal(n.kcal)} ккал</p>
+            </Card>
+          );
+        }
         const mode = modes[i.key] ?? (i.piece ? 'pieces' : 'portion');
         const pieceG = i.piece?.grams ?? 0;
         const count = pieceG > 0 ? Math.round((i.grams / pieceG) * 100) / 100 : 0;
@@ -217,6 +251,14 @@ function Review({ initial }: { initial: ReviewDraft }) {
                 </>
               )}
             </p>
+            {i.site?.evidence && (
+              <details className={styles.meta}>
+                <summary>Найдено в магазине · на 100 г</summary>
+                {i.site.evidence.name} · Получено{' '}
+                {new Date(i.site.evidence.fetchedAt).toLocaleDateString('ru')}
+              </details>
+            )}
+            {i.evidenceWarning && <Notice tone="attention">{i.evidenceWarning}</Notice>}
             <Segmented
               label={`${t.modeLabel}: ${i.name}`}
               value={mode}
@@ -373,6 +415,35 @@ function Review({ initial }: { initial: ReviewDraft }) {
                   : ru.ai.useCatalog(i.alt.name)}
               </Button>
             )}
+            {initial.analysis === 'ai' && (
+              <CardLookup
+                name={i.name}
+                onChoice={(candidate) => {
+                  edit(i.key, (current) => ({
+                    ...current,
+                    name: candidate.name,
+                    foodId: undefined,
+                    per100g: candidate.nutrients,
+                    source: 'web',
+                    site: { title: candidate.name, url: candidate.url, evidence: candidate },
+                  }));
+                }}
+              />
+            )}
+            {!i.foodId && (
+              <Switch
+                label="Сохранить в «Мои продукты»"
+                checked={keep.has(i.key)}
+                onChange={(checked) =>
+                  setKeep((previous) => {
+                    const next = new Set(previous);
+                    if (checked) next.add(i.key);
+                    else next.delete(i.key);
+                    return next;
+                  })
+                }
+              />
+            )}
             <div className={styles.itemActions}>
               <Button variant="text" onClick={() => setReplacing(i.key)}>
                 {t.replace}
@@ -477,5 +548,70 @@ function Review({ initial }: { initial: ReviewDraft }) {
         </Button>
       </BottomSheet>
     </Page>
+  );
+}
+
+function CardLookup({
+  name,
+  onChoice,
+}: {
+  name: string;
+  onChoice: (candidate: NutritionEvidence) => void;
+}) {
+  const [link, setLink] = useState('');
+  const [results, setResults] = useState<NutritionEvidence[] | null>(null);
+  const [waiting, setWaiting] = useState(false);
+  async function check() {
+    if (waiting) return;
+    setWaiting(true);
+    try {
+      const source = /^https:\/\//i.test(link.trim());
+      const context = await searchWeb(repos, link.trim() || name, fetch, { raw: source });
+      setResults(
+        (context?.sources ?? []).flatMap(
+          (ref) => ref.variants ?? (ref.evidence ? [ref.evidence] : []),
+        ),
+      );
+    } finally {
+      setWaiting(false);
+    }
+  }
+  return (
+    <details className={styles.meta}>
+      <summary>Проверить КБЖУ по карточке товара</summary>
+      <TextField label="Ссылка на карточку или точное название" value={link} onChange={setLink} />
+      <Button variant="secondary" disabled={waiting} onClick={() => void check()}>
+        {waiting ? 'Проверяем…' : 'Проверить'}
+      </Button>
+      {results
+        ?.filter((candidate) => candidate.basis === '100g')
+        .map((candidate, index) => (
+          <div key={candidate.url + index}>
+            <p>
+              {candidate.name} · {candidate.manufacturer ?? hostOf(candidate.url)}
+            </p>
+            <p>
+              На 100 г · {formatKcal(candidate.nutrients.kcal)} ккал · Б{' '}
+              {formatGrams(candidate.nutrients.protein)}
+              {' · Ж '}
+              {formatGrams(candidate.nutrients.fat)} · У {formatGrams(candidate.nutrients.carbs)}
+            </p>
+            <a href={candidate.url} target="_blank" rel="noopener noreferrer">
+              Карточка товара
+            </a>
+            <Button variant="secondary" onClick={() => onChoice(candidate)}>
+              Это мой продукт
+            </Button>
+          </div>
+        ))}
+      {results && !results.length && (
+        <p>Подтверждённых данных нет. Проверьте ссылку или сверьтесь с этикеткой.</p>
+      )}
+      {results?.some((candidate) => candidate.basis === '100ml') && (
+        <p>
+          В карточке данные на 100 мл. Для напитка используйте ручной ввод на порцию в миллилитрах.
+        </p>
+      )}
+    </details>
   );
 }

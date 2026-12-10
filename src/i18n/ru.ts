@@ -1,6 +1,6 @@
 // All user-facing strings live here (UI language: Russian).
 export const ru = {
-  appName: 'Дневник',
+  appName: 'CaloriQ',
   nav: {
     label: 'Основная навигация',
     today: 'Сегодня',
@@ -18,6 +18,8 @@ export const ru = {
     unavailablePage:
       'Эта функция временно недоступна. Пока добавляйте еду поиском, штрихкодом или описанием словами.',
     tiles: {
+      personal: 'Мои продукты',
+      manual: 'Ручной ввод',
       search: 'Поиск',
       barcode: 'Штрихкод',
       photoAi: 'Фото (ИИ)',
@@ -302,6 +304,7 @@ export const ru = {
       profile: 'Профиль и цели',
       wizard: 'Мастер цели',
       foods: 'Мои продукты',
+      planner: 'План питания',
       recipes: 'Рецепты',
       cook: 'Что приготовить',
       templates: 'Шаблоны',
@@ -456,7 +459,7 @@ export const ru = {
       share: 'Поделиться днём',
       shareSub: 'итоги дня',
       shareText: (date: string, eaten: string, goal: string, p: string, f: string, c: string) =>
-        `Мой день в «Дневнике», ${date}: ${eaten} из ${goal}\u00A0ккал · Б\u00A0${p} · Ж\u00A0${f} · У\u00A0${c}`,
+        `Мой день в CaloriQ, ${date}: ${eaten} из ${goal}\u00A0ккал · Б\u00A0${p} · Ж\u00A0${f} · У\u00A0${c}`,
       shared: 'Итоги дня скопированы',
       streak: (n: number) => `${n}\u00A0дн. подряд`,
       pin: (slot: string, time: string | null, count: number) =>
@@ -564,7 +567,7 @@ export const ru = {
     edit: 'Редактировать продукт',
     empty: 'Своих продуктов пока нет. Создайте продукт или отсканируйте штрихкод.',
     name: 'Название',
-    brand: 'Производитель',
+    brand: 'Бренд',
     barcode: 'Штрихкод',
     microTitle: 'Витамины и минералы на 100\u00A0г',
     microMore: (n: number) => `Ещё витамины и минералы (${n})`,
@@ -644,7 +647,7 @@ export const ru = {
     title: 'Проверка',
     byAi: (model: string) => `Распознано ИИ · ${model}`,
     byAiNoModel: 'Распознано ИИ',
-    webChecked: 'Сверено с интернетом:',
+    webChecked: 'Материалы поиска',
     clarifyTitle: 'Что-то не так?',
     clarifyHint: 'Напишите, что поправить: ИИ пересчитает с учётом замечания.',
     clarifyLabel: 'Поправка',
@@ -1297,7 +1300,7 @@ export const ru = {
     update: 'Обновить приложение',
   },
   welcome: {
-    title: 'Дневник',
+    title: 'CaloriQ',
     tagline: 'Питание и вес без лишнего. Ваши данные — с вами в любом браузере.',
     signIn: 'Войти',
     signUp: 'Создать аккаунт',

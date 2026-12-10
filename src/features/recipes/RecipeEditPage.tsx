@@ -242,6 +242,7 @@ function Editor({ recipe }: { recipe: Recipe | null }) {
       <BottomSheet open={picking} title={t.pickIngredient} onClose={() => setPicking(false)}>
         <FoodSearch
           autoFocus={false}
+          gramsOnly
           onPick={(f) => {
             setIngs([...ings, { foodId: f.id, grams: f.lastGrams ?? 100 }]);
             setPicking(false);

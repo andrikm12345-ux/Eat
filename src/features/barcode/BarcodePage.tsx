@@ -80,6 +80,10 @@ export default function BarcodePage() {
   }
 
   function openReview(food: Food, source: 'off' | 'catalog') {
+    if (food.portion) {
+      navigate('/add/food/' + food.id + target.qs, { replace: true });
+      return;
+    }
     setDraft({
       items: [
         {

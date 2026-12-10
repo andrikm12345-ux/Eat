@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { toLocalDate } from '../../domain/dates';
+import { amountLabel } from '../../services/portions';
 import { entryTitle, groupStacks, minutesToTime, timeToMinutes } from '../../domain/day';
 import { formatGrams, formatKcal } from '../../domain/format';
 import { sumNutrients } from '../../domain/nutrients';
@@ -215,7 +216,9 @@ function EntryRow({
         >
           <span className={styles.rowTitle}>{entryTitle(entry)}</span>
           {/* The time is already on the timeline to the left: not repeated here. */}
-          <span className={styles.rowSub}>{macroLine(entry.totals)}</span>
+          <span className={styles.rowSub}>
+            {[...entry.items.map(amountLabel).filter(Boolean), macroLine(entry.totals)].join(' · ')}
+          </span>
         </button>
         <span className={styles.rowKcal}>
           {formatKcal(entry.totals.kcal)}

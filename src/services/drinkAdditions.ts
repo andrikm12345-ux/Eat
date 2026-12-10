@@ -2,7 +2,8 @@ import type { Repos } from '../db/repos';
 import { bestMatch, buildIndex } from '../domain/search';
 import type { Nutrients } from '../domain/types';
 import { reviewKey, type ReviewItem } from '../state/review';
-import { MATCH_THRESHOLD } from './aiFood';
+import { sameProduct } from './aiFood';
+import { hasGramNutrition } from './portions';
 
 /** Tea, coffee and the like: drinks that are usually taken with sugar or milk. */
 export const isDrink = (name: string): boolean =>
@@ -34,8 +35,8 @@ const SPEC: Record<Addition, { query: string; name: string; grams: number; per10
 /** The review line for what is added to a drink: from the catalog when it is there. */
 export async function additionItem(r: Repos, kind: Addition): Promise<ReviewItem> {
   const spec = SPEC[kind];
-  const m = bestMatch(buildIndex(await r.foods.list()), spec.query);
-  if (m && m.similarity >= MATCH_THRESHOLD) {
+  const m = bestMatch(buildIndex((await r.foods.list()).filter(hasGramNutrition)), spec.query);
+  if (m && sameProduct(spec.query, m.item.name)) {
     return {
       key: reviewKey(),
       name: m.item.name,

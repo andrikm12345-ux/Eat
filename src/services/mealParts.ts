@@ -1,3 +1,5 @@
+import { hasGramNutrition } from './portions';
+import type { WebSource } from './webSearch';
 import { PROMPT_MEAL } from '../ai/prompts';
 import { runAi } from '../ai/run';
 import { validateMeal } from '../ai/validators';
@@ -6,7 +8,7 @@ import { parseMealText, resolveGrams, type ParsedItem } from '../domain/mealText
 import { bestMatch, buildIndex } from '../domain/search';
 import type { LocalDate, LocalTime } from '../domain/types';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
-import { MATCH_THRESHOLD, mealToDraft } from './aiFood';
+import { sameProduct, mealToDraft } from './aiFood';
 import {
   itemsFromMemory,
   loadMemory,
@@ -19,7 +21,6 @@ import { jobIdFor } from './jobId';
 import { searchWeb } from './webSearch';
 
 /** Without a stated quantity a catalog match must be almost exact. */
-const EXACT_THRESHOLD = 0.95;
 
 /** At most this many parts are looked up on the web per description (every lookup is a request). */
 export const MAX_WEB_PARTS = 3;
@@ -151,7 +152,7 @@ export async function analyzeMealByParts(
   at: { date: LocalDate; time: LocalTime },
 ): Promise<ReviewDraft> {
   const parts = parseMealText(text);
-  const index = buildIndex(await r.foods.list());
+  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
   const mem = await loadMemory(r);
   const known: ReviewItem[] = [];
   const memory: MemoryPart[] = [];
@@ -172,7 +173,11 @@ export async function analyzeMealByParts(
     // A quantity makes the catalog enough; without one only a near-exact name does ("банан"),
     // and the usual portion of that food is taken.
     const m = p ? bestMatch(index, p.query) : null;
-    if (p && m && m.similarity >= (hasQuantity(p) ? MATCH_THRESHOLD : EXACT_THRESHOLD)) {
+    if (
+      p &&
+      m &&
+      sameProduct(p.query, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name)
+    ) {
       known.push({
         key: reviewKey(),
         name: m.item.name,
@@ -206,7 +211,7 @@ export async function analyzeMealByParts(
   const toSearch = pickWebParts(todo);
   const found = await Promise.all(toSearch.map((p) => searchWeb(r, p.query)));
   const refs = new Map<string, string>();
-  const sources: { title: string; url: string }[] = [];
+  const sources: WebSource[] = [];
   toSearch.forEach((p, i) => {
     const web = found[i];
     if (!web) return;

@@ -10,10 +10,12 @@ import type {
   Nutrients,
 } from '../domain/types';
 import type { Repos } from '../db/repos';
+import { portionItem } from './portions';
 
 /** Item snapshot for `grams` of a food. */
 export function itemFromFood(
-  food: Pick<Food, 'id' | 'name' | 'per100g'> & Partial<Pick<Food, 'unit' | 'servings'>>,
+  food: Pick<Food, 'id' | 'name' | 'per100g'> &
+    Partial<Pick<Food, 'unit' | 'servings' | 'nutritionEvidence'>>,
   grams: number,
 ): EntryItem {
   // A product counted in pieces keeps what one piece is, so the entry can be shown and edited in pieces.
@@ -22,6 +24,7 @@ export function itemFromFood(
     foodId: food.id,
     name: food.name,
     grams,
+    ...(food.nutritionEvidence ? { nutritionEvidence: food.nutritionEvidence } : {}),
     ...(piece ? { unit: { label: piece.label, grams: piece.grams } } : {}),
     nutrients: scaleNutrients(food.per100g, grams),
   };
@@ -34,9 +37,17 @@ export async function logFood(
   grams: number,
   at: { date: LocalDate; time: LocalTime },
   source: EntrySource = 'manual',
+  portionCount?: number,
+  serving?: { label: string; grams: number },
 ): Promise<Entry> {
   return r.db.transaction('rw', r.db.entries, r.db.foods, async () => {
-    const e = await r.entries.add({ ...at, items: [itemFromFood(food, grams)], source });
+    const item =
+      food.portion && portionCount !== undefined && !serving
+        ? portionItem(food, food.portion, portionCount)
+        : itemFromFood(food, grams);
+    if (serving && portionCount !== undefined)
+      item.quantity = { count: portionCount, unit: serving.label, gramsPerUnit: serving.grams };
+    const e = await r.entries.add({ ...at, items: [item], source });
     await r.foods.markUsed(food.id, grams);
     return e;
   });
@@ -96,6 +107,7 @@ export async function saveAsTemplate(r: Repos, e: Entry, name: string) {
       name: i.name,
       grams: i.grams,
       snapshot: { ...i.nutrients },
+      ...(i.quantity ? { quantity: i.quantity } : {}),
     })),
   });
 }
@@ -109,7 +121,12 @@ export async function recalcFromFoods(r: Repos, e: Entry): Promise<number> {
   const items: EntryItem[] = [];
   for (const i of e.items) {
     const f = i.foodId ? await r.foods.get(i.foodId) : undefined;
-    if (f) {
+    if (f?.portion && i.quantity?.unit === f.portion.label) {
+      const updated = portionItem(f, f.portion, i.quantity.count);
+      // Rechecking the nutrition must keep the measured amount in the entry.
+      items.push({ ...i, nutrients: updated.nutrients });
+      n++;
+    } else if (f && i.grams > 0 && (!f.portion || f.portion.grams !== undefined)) {
       items.push({ ...i, nutrients: scaleNutrients(f.per100g, i.grams) });
       n++;
     } else items.push(i);

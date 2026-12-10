@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
-import { formatKcal } from '../../domain/format';
+import { formatGrams, formatKcal } from '../../domain/format';
 import { isKcalInconsistent } from '../../domain/nutrients';
 import { formatRub, pricePer100g } from '../../domain/price';
 import type { Food } from '../../domain/types';
@@ -45,9 +45,12 @@ export function FoodRow({
           {food.brand ? ` · ${food.brand}` : ''}
         </span>
         <span className={styles.rowSub}>
-          {ru.search.per100(formatKcal(food.per100g.kcal))}
+          {food.portion
+            ? `${formatKcal(food.portion.nutrients.kcal)} ккал за ${food.portion.label}
+              ${food.portion.grams ? ` · ${formatGrams(food.portion.grams)} г` : food.portion.milliliters ? ` · ${formatGrams(food.portion.milliliters)} мл` : ''}`
+            : ru.search.per100(formatKcal(food.per100g.kcal))}
           <span className={styles.badge}>{SOURCE[food.source]}</span>
-          {isKcalInconsistent(food.per100g) && (
+          {isKcalInconsistent(food.portion?.nutrients ?? food.per100g) && (
             <span className={styles.badge} title={ru.search.inconsistent}>
               !
             </span>

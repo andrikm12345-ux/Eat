@@ -1,5 +1,6 @@
-import { bestMatch, buildIndex } from '../domain/search';
-import { atwaterKcal, isKcalInconsistent, withKcal } from '../domain/nutrients';
+import { hasGramNutrition } from './portions';
+import { bestMatch, buildIndex, tokenize, stemOf } from '../domain/search';
+import { atwaterKcal, emptyNutrients, isKcalInconsistent, withKcal } from '../domain/nutrients';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
@@ -7,7 +8,13 @@ import type { LabelResult, MealResult } from '../ai/validators';
 import { COUNTED_IN_PIECES, NOMINAL_PIECE_GRAMS } from '../domain/pieces';
 import type { FoodDraft } from '../domain/off';
 
-export const MATCH_THRESHOLD = 0.8;
+import type { WebSource } from './webSearch';
+
+const identity = (name: string) => tokenize(name).map(stemOf).sort().join(' ');
+export const sameProduct = (name: string, candidate: string) =>
+  identity(name) === identity(candidate);
+const discrepancy = (left: number, right: number) =>
+  Math.abs(left - right) > Math.max(3, Math.max(left, right) * 0.15);
 
 /** Label of the one-piece serving a food keeps (saved from the review screen). */
 export const PIECE_LABEL = '1 шт';
@@ -15,9 +22,7 @@ const pieceServing = (f: Food): number | undefined =>
   f.servings.find((s) => s.label === PIECE_LABEL || s.label === 'шт')?.grams;
 
 /**
- * Review draft from an AI meal estimate. Items whose `searchHint` matches a verified
- * catalog food with similarity ≥ 0.8 use the catalog data by default (grams kept);
- * the AI values stay available as an alternative.
+ * Exact product identities can use confirmed catalog or card data. Similar catalog products are alternatives.
  */
 export async function mealToDraft(
   r: Repos,
@@ -27,27 +32,46 @@ export async function mealToDraft(
     entrySource: 'ai_photo' | 'ai_text';
     aiRunId: string;
     /** The web references the AI was given, in the order of their numbers; none means no web. */
-    refs?: { title: string; url: string }[];
+    refs?: WebSource[];
   },
 ): Promise<ReviewDraft> {
-  const index = buildIndex(await r.foods.list());
+  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
   const items: ReviewItem[] = res.items.map((it) => {
     const ai = {
       name: it.name,
       per100g: withKcal(it.per100g),
       // "web" counts only when a web reference was actually given.
-      source: it.source === 'web' && meta.refs?.length ? ('web' as const) : ('ai' as const),
-      confidence: it.confidence,
+      source: 'ai' as const,
+      confidence: it.confidence === 'low' ? ('low' as const) : ('medium' as const),
       assumed: it.assumed,
     };
     const m = bestMatch(index, it.searchHint) ?? bestMatch(index, it.name);
     // The weight of one piece kept with the product (the user's own "1 шт" or the catalog's
     // "шт", e.g. an egg without the shell) wins over the AI's guess.
-    const own = m && m.similarity >= MATCH_THRESHOLD ? pieceServing(m.item) : undefined;
-    const pieceGrams = own ?? it.pieceGrams;
+    const exact =
+      m && sameProduct(it.name, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name);
+    const evidence = (meta.refs ?? []).filter(
+      ({ evidence }) =>
+        evidence?.basis === '100g' &&
+        sameProduct(it.name, evidence.name) &&
+        sameProduct(it.searchHint, evidence.name),
+    );
+    const [candidate] = evidence;
+    const facts = candidate?.evidence;
+    const conflict =
+      facts &&
+      evidence.some(
+        ({ evidence: other }) =>
+          other &&
+          (['kcal', 'protein', 'fat', 'carbs'] as const).some((k) =>
+            discrepancy(facts.nutrients[k], other.nutrients[k]),
+          ),
+      );
+    const own = exact ? pieceServing(m.item) : undefined;
+    const pieceGrams = own;
     const piece = it.pieces && pieceGrams ? { grams: pieceGrams } : undefined;
     const grams = piece && it.pieces ? Math.round(it.pieces * piece.grams * 10) / 10 : it.grams;
-    if (m && m.similarity >= MATCH_THRESHOLD) {
+    if (m && exact && (m.item.source === 'user' || !facts)) {
       const f: Food = m.item;
       return {
         key: reviewKey(),
@@ -71,13 +95,17 @@ export async function mealToDraft(
           foodId: m.item.id,
         }
       : undefined;
-    const site = ai.source === 'web' && it.sourceRef ? meta.refs?.[it.sourceRef - 1] : undefined;
+    const site = facts && !conflict ? candidate : undefined;
     return {
       key: reviewKey(),
       grams,
       ...(piece ? { piece } : {}),
       ...ai,
-      ...(site ? { site } : {}),
+      ...(site && facts ? { site, per100g: facts.nutrients, source: 'web' as const } : {}),
+      ...(!own && it.pieces ? { assumed: true } : {}),
+      ...(conflict
+        ? { evidenceWarning: 'Карточки товара расходятся. Сверьте КБЖУ с упаковкой.' }
+        : {}),
       ...(it.assumption ? { assumption: it.assumption } : {}),
       ...(alt ? { alt } : {}),
     };
@@ -125,14 +153,20 @@ export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
   const first = reads[0] as LabelResult;
   if (reads.length < 2) return first;
   // Every read is first brought to per 100 g (a per-serving read by the exact rule), then they vote.
-  const per100s = reads.map(per100gOf);
+  const isPhysicalBasis = (r: LabelResult) =>
+    r.per !== '100ml' && (r.per !== 'serving' || isCountedPiece(r) || !!r.serving?.grams);
+  const normalized = isPhysicalBasis(first);
+  const compatible = reads.filter((r) =>
+    normalized ? isPhysicalBasis(r) : first.per === r.per && !isPhysicalBasis(r),
+  );
+  const per100s = compatible.map(per100gOf);
   const per100g: Record<string, number> = {};
   const keys = new Set(per100s.flatMap((p) => Object.keys(p)));
   for (const k of keys) {
     const xs = per100s
       .map((p) => (p as Record<string, number | undefined>)[k])
       .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
-    if (xs.length >= Math.ceil(reads.length / 2)) per100g[k] = medianOf(xs);
+    if (xs.length >= Math.ceil(compatible.length / 2)) per100g[k] = medianOf(xs);
   }
   return {
     ...first,
@@ -142,7 +176,7 @@ export function mergeLabelReads(reads: readonly LabelResult[]): LabelResult {
     serving: servingOf(reads.find((r) => r.serving) ?? first) ?? null,
     per100g: per100g as LabelResult['per100g'],
     // already converted: the merged read is per 100 g
-    per: undefined,
+    per: normalized ? undefined : first.per,
   };
 }
 
@@ -186,26 +220,19 @@ export function labelToDraft(
   res: LabelResult,
   barcode?: string,
 ): { draft: FoodDraft; warnings: string[] } {
-  let per100g = withKcal(per100gOf(res));
+  const per100g = withKcal(per100gOf(res));
   const warnings = [...res.warnings];
   const serving = servingOf(res);
   const counted = !!serving && COUNTED_IN_PIECES.test(serving.label) && !isHundredGrams(serving);
-  // The model reads the protein / fat / carbs well but sometimes takes kilojoules for kcal or
-  // guesses the calories. When they clearly disagree with the macros, the macros win (and the
-  // person is told what the model had read).
-  // Not for tablets and capsules: their few printed kilocalories are rounded and mean nothing, so
-  // the printed number stays and no warning is shown.
+  const withoutMass =
+    res.per === 'serving' && !counted && !(res.serving?.grams && res.serving.grams > 0);
+  const volumeBased = res.per === '100ml';
   if (!counted && isKcalInconsistent(per100g, LABEL_KCAL_TOLERANCE)) {
-    const read = per100g.kcal;
-    per100g = { ...per100g, kcal: Math.round(atwaterKcal(per100g) * 10) / 10 };
     warnings.push(
-      `Калории считались по БЖУ: ИИ прочитал ${Math.round(read)} ккал, а по белкам, жирам и углеводам выходит ${Math.round(per100g.kcal)}. Сверьте с упаковкой.`,
+      `На фото прочитано ${Math.round(per100g.kcal)} ккал. Оценка по БЖУ ≈ ${Math.round(atwaterKcal(per100g))} ккал. Сверьте цифры и единицы с упаковкой.`,
     );
   }
-  if (res.per === 'serving' && !counted && !(res.serving && res.serving.grams > 0))
-    warnings.push(
-      'Цифры на упаковке даны на порцию, а её вес не указан: впишите вес порции, иначе расчёт будет как на 100 г.',
-    );
+  if (withoutMass) warnings.push('Данные указаны на порцию. Её можно сохранить без веса.');
   if (res.confidence === 'low')
     warnings.push('Низкая уверенность распознавания — сверьте с упаковкой.');
   return {
@@ -213,8 +240,19 @@ export function labelToDraft(
       name: tidyName(res.name ?? ''),
       ...(res.brand && !NOT_A_BRAND.test(res.brand) ? { brand: res.brand } : {}),
       ...((barcode ?? res.barcode) ? { barcode: (barcode ?? res.barcode) as string } : {}),
-      per100g,
-      servings: serving && serving.grams > 0 && !isHundredGrams(serving) ? [serving] : [],
+      per100g: withoutMass || volumeBased ? emptyNutrients() : per100g,
+      ...(withoutMass || volumeBased
+        ? {
+            portion: {
+              label: volumeBased ? '100 мл' : (serving?.label ?? 'порция'),
+              kind: volumeBased ? ('ml' as const) : ('serving' as const),
+              nutrients: per100g,
+              ...(volumeBased ? { milliliters: 100 } : {}),
+            },
+          }
+        : {}),
+      servings:
+        !volumeBased && serving && serving.grams > 0 && !isHundredGrams(serving) ? [serving] : [],
       // Tablets, capsules and the like are counted in pieces, not weighed.
       ...(counted && serving ? { unit: serving.label } : {}),
     },
@@ -223,7 +261,7 @@ export function labelToDraft(
 }
 
 /**
- * Recipe ingredients from an AI meal parse: verified catalog matches (≥ 0.8) are used
+ * Recipe ingredients from an AI meal parse: exact verified catalog matches are used
  * directly; other items become unverified user foods with the AI per-100 g values.
  * The recipe editor itself is the review step (nothing is saved to the diary).
  */
@@ -231,11 +269,11 @@ export async function mealToIngredients(
   r: Repos,
   res: MealResult,
 ): Promise<{ foodId: string; grams: number }[]> {
-  const index = buildIndex(await r.foods.list());
+  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
   const out: { foodId: string; grams: number }[] = [];
   for (const it of res.items) {
     const m = bestMatch(index, it.searchHint) ?? bestMatch(index, it.name);
-    if (m && m.similarity >= MATCH_THRESHOLD) {
+    if (m && sameProduct(it.name, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name)) {
       out.push({ foodId: m.item.id, grams: it.grams });
     } else {
       const f = await r.foods.add({

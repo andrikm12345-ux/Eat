@@ -11,6 +11,7 @@ import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { Button, Chips, LinkButton } from '../../ui/kit';
 import { Page } from '../../ui/Page';
+import { hasGramNutrition } from '../../services/portions';
 import { useAddTarget } from './addTarget';
 import { useCatalog } from './catalog';
 import { FoodRow } from './FoodRow';
@@ -35,9 +36,11 @@ const MAX_FAT_LIST = 60;
 export function FoodSearch({
   onPick,
   autoFocus = true,
+  gramsOnly = false,
 }: {
   onPick?: (f: Food) => void;
   autoFocus?: boolean;
+  gramsOnly?: boolean;
 }) {
   const { date, time, qs } = useAddTarget();
   const [q, setQ] = useState('');
@@ -117,9 +120,11 @@ export function FoodSearch({
   const link = (f: Food) => `/add/food/${f.id}${qs}`;
   const list = (foods: Food[]) => (
     <ul className={styles.list}>
-      {foods.map((f) => (
-        <FoodRow key={f.id} food={f} to={link(f)} {...(onPick ? { onPick } : {})} />
-      ))}
+      {foods
+        .filter((f) => !gramsOnly || hasGramNutrition(f))
+        .map((f) => (
+          <FoodRow key={f.id} food={f} to={link(f)} {...(onPick ? { onPick } : {})} />
+        ))}
     </ul>
   );
 

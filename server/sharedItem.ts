@@ -49,7 +49,26 @@ function nutrients(value: unknown): Nutrients {
 function food(value: unknown): SharedFood {
   const raw = record(value);
   if (!raw) throw new Error('food');
+  const portion = record(raw.portion);
+  const kind = portion?.kind;
+  if (portion && kind !== 'ml' && kind !== 'piece' && kind !== 'serving')
+    throw new Error('portion');
   return {
+    ...(portion && (kind === 'ml' || kind === 'piece' || kind === 'serving')
+      ? {
+          portion: {
+            kind,
+            label: text(portion.label, 100),
+            nutrients: nutrients(portion.nutrients),
+            ...(portion.grams !== undefined
+              ? { grams: amount(portion.grams, 100000, 0.0001) }
+              : {}),
+            ...(portion.milliliters !== undefined
+              ? { milliliters: amount(portion.milliliters, 100000, 0.0001) }
+              : {}),
+          },
+        }
+      : {}),
     name: text(raw.name, 300),
     ...(raw.brand ? { brand: text(raw.brand, 200) } : {}),
     ...(raw.barcode ? { barcode: text(raw.barcode, 32) } : {}),
@@ -71,7 +90,22 @@ export function parseSharedItem(value: unknown): SharedItem | null {
     if (raw.kind === 'template') {
       const items = list(raw.items, 100, (value) => {
         const row = record(value);
+        const quantity = record(row?.quantity);
         return {
+          ...(quantity
+            ? {
+                quantity: {
+                  count: amount(quantity.count, 100000, 0.0001),
+                  unit: text(quantity.unit, 100),
+                  ...(quantity.gramsPerUnit !== undefined
+                    ? { gramsPerUnit: amount(quantity.gramsPerUnit, 100000, 0.0001) }
+                    : {}),
+                  ...(quantity.millilitersPerUnit !== undefined
+                    ? { millilitersPerUnit: amount(quantity.millilitersPerUnit, 100000, 0.0001) }
+                    : {}),
+                },
+              }
+            : {}),
           name: text(row?.name, 300),
           grams: amount(row?.grams, 100000),
           snapshot: nutrients(row?.snapshot),

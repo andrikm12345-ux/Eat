@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { amountLabel } from '../../services/portions';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { addDays, formatDateRu, toLocalDate } from '../../domain/dates';
 import { entryTitle } from '../../domain/day';
@@ -72,12 +74,17 @@ export default function RepeatPage() {
                 <button type="button" className={styles.rowLink} onClick={() => void repeat(e)}>
                   <span className={styles.rowMain}>
                     <span className={styles.rowName}>{entryTitle(e)}</span>
-                    <span className={styles.rowSub}>{e.time}</span>
+                    <span className={styles.rowSub}>
+                      {[e.time, ...e.items.map(amountLabel).filter(Boolean)].join(' · ')}
+                    </span>
                   </span>
                   <span className={styles.rowRight}>
                     {formatKcal(e.totals.kcal)} {ru.units.kcal}
                   </span>
                 </button>
+                <Link className={styles.rowLink} to={`/entry/${e.id}${target.qs}&repeat=1`}>
+                  Изменить порции
+                </Link>
               </li>
             ))}
           </ul>

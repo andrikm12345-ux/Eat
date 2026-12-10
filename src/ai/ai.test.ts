@@ -439,10 +439,10 @@ describe('catalog matching', () => {
     );
     expect(r.draft).toMatchObject({ name: '', brand: 'Б', barcode: '4600', servings: [] });
     expect(r.warnings).toHaveLength(2);
-    expect(r.draft.per100g.kcal).toBe(89);
+    expect(r.draft.per100g.kcal).toBe(300);
   });
 
-  it('a label where kilojoules were read as kcal gets its calories from the macros', () => {
+  it('unconfirmed energy units warn without replacing label calories', () => {
     const base = {
       name: 'Коктейль',
       brand: null,
@@ -456,8 +456,8 @@ describe('catalog matching', () => {
         ...base,
         per100g: { kcal, protein: 2.9, fat: 2, carbs: 10, sugar: 5.8 },
       });
-      expect(r.draft.per100g.kcal).toBe(69.6);
-      expect(r.warnings[0]).toContain('считались по БЖУ');
+      expect(r.draft.per100g.kcal).toBe(kcal);
+      expect(r.warnings[0]).toContain('Оценка по БЖУ');
     }
     const fine = labelToDraft({
       ...base,
@@ -491,10 +491,10 @@ describe('several reads of one label', () => {
     expect(mergeLabelReads([read(70, undefined)]).per100g.kcal).toBe(70);
   });
 
-  it('calories 15 % under the macros are replaced on a label read', () => {
+  it('calories 15 % below the macro estimate remain unchanged', () => {
     const r = labelToDraft(read(59, 5.8));
-    expect(r.draft.per100g.kcal).toBe(69.6);
-    expect(r.warnings[0]).toContain('считались по БЖУ');
+    expect(r.draft.per100g.kcal).toBe(59);
+    expect(r.warnings[0]).toContain('Оценка по БЖУ');
   });
 });
 

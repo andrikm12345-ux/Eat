@@ -242,3 +242,22 @@
 .lockedRow .rowName {
   color: var(--text-muted);
 }
+
+.catalogCard {
+  padding-bottom: var(--sp-3);
+}
+.catalogCard + .catalogCard {
+  border-top: 1px solid var(--border);
+}
+.catalogRow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.catalogControls {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--sp-1);
+  padding: 0 var(--sp-3);
+}

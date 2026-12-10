@@ -4,6 +4,7 @@ import type { Tone } from '../../ui/kit';
 import {
   IconBell,
   IconBook,
+  IconCalendar,
   IconCloud,
   IconCopy,
   IconDatabase,
@@ -31,6 +32,7 @@ export const MORE_GROUPS: { title: string; items: MenuItem[] }[] = [
   {
     title: ru.more.groups.food,
     items: [
+      { key: 'planner', to: '/planner', Icon: IconCalendar, tone: 'sand' },
       { key: 'foods', to: '/foods', Icon: IconTag, tone: 'sun' },
       { key: 'recipes', to: '/recipes', Icon: IconBook, tone: 'mint' },
       { key: 'cook', to: '/cook', Icon: IconPot, tone: 'activity' },
