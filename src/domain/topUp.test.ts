@@ -392,3 +392,31 @@ describe('evening and the goal', () => {
     expect(n.some((x) => x.startsWith('Творог') || x.startsWith('Куриная'))).toBe(false);
   });
 });
+
+it('preserves the product name when shortening would remove it entirely', () => {
+  expect(shortFoodName('Натуральный')).toBe('Натуральный');
+});
+
+it('uses the median of two weighed portions and keeps the most recent nutrient values', () => {
+  const rows = [
+    entry('2026-11-03', 'Творог', 200, 120, 17),
+    entry('2026-11-01', 'Творог', 100, 160, 16),
+    entry('2026-11-01', 'Чай', 200, 0, 0),
+    entry('2026-11-01', 'Кофе', 0, 0, 0),
+  ];
+  expect(habitsFrom(rows)).toEqual([
+    { name: 'Творог', grams: 150, per100g: per(120, 17), uses: 2 },
+  ]);
+});
+
+it('uses calories when protein is already satisfied and skips sweets in the evening for weight loss', () => {
+  const berries = { name: 'Ягоды', grams: 100, per100g: per(160, 4), uses: 2 };
+  const cake = { name: 'Торт', grams: 100, per100g: per(150, 2), uses: 2 };
+  const left = { kcal: 250, protein: 0 };
+  expect(
+    topUps([berries, cake], left, 3, { goalType: 'lose', ownOnly: true, hour: 21 }).flatMap(
+      (idea) => idea.items.map((food) => food.name),
+    ),
+  ).toEqual(['Ягоды']);
+  expect(topUps([cake], left, 3, { goalType: 'gain', ownOnly: true, hour: 21 })).toHaveLength(1);
+});

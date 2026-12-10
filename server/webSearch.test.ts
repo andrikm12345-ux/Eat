@@ -77,6 +77,37 @@ describe('web search endpoint', () => {
     expect(await st.json()).toEqual({ available: false });
   });
 
+  it('reads a verified retailer link without calling Tavily when its key is absent', async () => {
+    const product = {
+      '@type': 'Product',
+      name: 'Тестовый сок',
+      nutrition: {
+        servingSize: '100 ml',
+        calories: '50 kcal',
+        proteinContent: '0 g',
+        fatContent: '0 g',
+        carbohydrateContent: '12.5 g',
+      },
+    };
+    const { d, calls } = setup(
+      { search: undefined },
+      () =>
+        new Response(
+          '<script type="application/ld+json">' + JSON.stringify(product) + '</script>',
+          { headers: { 'content-type': 'text/html' } },
+        ),
+    );
+    const token = await signUp(d, 'anna');
+    const url = 'https://vkusvill.ru/goods/test/';
+    const response = await webSearch(d, post(token, { query: url }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      results: [{ evidence: { url, basis: '100ml', nutrients: { kcal: 50, carbs: 12.5 } } }],
+    });
+    expect(calls.map((request) => String(request.url))).toEqual([url]);
+  });
+
   it('returns trimmed results, keeps the key on the server and filters broken hits', async () => {
     const { d, calls } = setup();
     const t = await signUp(d, 'anna');

@@ -162,7 +162,8 @@ export function search<T extends SearchItem>(
   const limit = opts.limit ?? 50;
   const nowMs = opts.nowMs ?? Date.now();
   const variants = [tokenize(query), tokenize(swapLayout(query))].filter((v) => v.length > 0);
-  if (variants.length === 0) return [];
+  const [firstVariant] = variants;
+  if (!firstVariant) return [];
   const scored: { item: T; score: number }[] = [];
   for (const ix of index) {
     let text = 0;
@@ -172,7 +173,7 @@ export function search<T extends SearchItem>(
     }
     // Fewer extra words in the name rank higher (numbers like "3,2%" do not count): "молока" is
     // "Молоко 3,2%", not "Кофе с молоком" or "Миндальное молоко".
-    const words = variants[0]?.length ?? 1;
+    const words = firstVariant.length;
     const nameWords = ix.tokens.filter((t) => /\p{L}/u.test(t)).length;
     const fit = words / Math.max(words, nameWords);
     if (text > 0)

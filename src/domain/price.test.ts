@@ -33,3 +33,7 @@ describe('price', () => {
     expect(knownStores(foods)).toEqual(['Магнит', 'Пятёрочка']);
   });
 });
+
+it('orders equally frequent shops alphabetically', () => {
+  expect(knownStores([{ store: 'Пятёрочка' }, { store: 'Ашан' }])).toEqual(['Ашан', 'Пятёрочка']);
+});

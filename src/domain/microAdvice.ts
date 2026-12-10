@@ -61,7 +61,7 @@ export function richFoods(foods: readonly Food[], key: string, limit = 5): RichF
     const v = f.per100g[key];
     if (f.source !== 'base' || f.unit || typeof v !== 'number' || v <= 0) continue;
     if (NOT_A_PORTION.test(f.name) || f.per100g.kcal > 450) continue;
-    const kind = f.name.trim().split(/\s+/)[0]?.toLowerCase() ?? f.name;
+    const kind = f.name.trim().toLowerCase().replace(/\s.*$/su, '');
     const cur = best.get(kind);
     if (!cur || v > cur.value) best.set(kind, { name: f.name, value: v, unit: def.unit });
   }

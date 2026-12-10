@@ -94,3 +94,14 @@ describe('computeMacros', () => {
     expect(r.carbs).toBe(0);
   });
 });
+
+it('keeps the selected protein if reducing fat already restores the carbohydrate floor', () => {
+  expect(
+    computeMacros({ weightKg: 30, heightCm: 150, kcal: 540, goalType: 'lose', fatShare: 0.35 }),
+  ).toMatchObject({
+    protein: 40,
+    fat: 18,
+    carbs: 55,
+    warnings: ['lowCarbs'],
+  });
+});

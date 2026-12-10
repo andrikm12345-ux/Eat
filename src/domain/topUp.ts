@@ -38,7 +38,8 @@ const NOISE_WORDS =
  * «ультрапастеризованный». The product itself keeps its full name.
  */
 export function shortFoodName(name: string): string {
-  const short = (name.split(' · ')[0] ?? name)
+  const brandSeparator = name.indexOf(' · ');
+  const short = (brandSeparator < 0 ? name : name.slice(0, brandSeparator))
     .replace(NOISE_WORDS, '')
     .replace(/\s{2,}/g, ' ')
     .trim();

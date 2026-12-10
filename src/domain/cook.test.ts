@@ -4,6 +4,7 @@ import {
   isBasic,
   matchDistance,
   parsePantry,
+  pantryText,
   pickDishes,
   productKey,
   rejectReason,
@@ -369,4 +370,53 @@ describe('kitchen equipment', () => {
       expect.objectContaining({ name: 'Курица запечённая', reason: 'equipment' }),
     ]);
   });
+});
+
+it('normalizes pasta and repeated synonyms while rejecting empty ingredient names', () => {
+  expect(same('Паста', 'Макароны')).toBe(true);
+  expect(productKey('Помидор томат')).toEqual(productKey('Помидор'));
+  expect(matchDistance([], productKey('сыр'))).toBeNull();
+  expect(matchDistance(productKey('сыр'), [])).toBeNull();
+  expect(isBasic('123')).toBe(false);
+});
+
+it('keeps the first known pantry unit when duplicate amounts use incompatible units', () => {
+  expect(pantryText(parsePantry('сыр 50 г, сыр 25 г, сыр 2 шт, груша 3 шт, груша 80 г'))).toBe(
+    'сыр 75 г, груша 3 шт',
+  );
+});
+
+it('uses documented piece mass and flags a shortage without any missing ingredients', () => {
+  const meal = dish('Фрукты', [ing('Яблоко', 150, { pieceGrams: 70 }), ing('Груша', 30)]);
+  const few = checkDish(meal, parsePantry('яблоко 1 шт, груша 1 шт'), F);
+  expect(few.ingredients).toMatchObject([
+    { status: 'short', have: { grams: 70 } },
+    { status: 'have' },
+  ]);
+  expect(few.missing).toEqual([]);
+  expect(rejectReason(few, { ...F, noBuy: true })).toBe('noBuy');
+  const enough = checkDish(meal, parsePantry('яблоко 3 шт, груша 1 шт'), F);
+  expect(enough.ingredients[0]).toMatchObject({ status: 'have', have: { grams: 210 } });
+});
+
+it('finds no main ingredient when there are only pantry basics', () => {
+  expect(checkDish(dish('Бульон', [ing('Вода', 100)]), [], F)).toMatchObject({
+    main: null,
+    mainMissing: false,
+    haveShare: 0,
+  });
+});
+
+it('limits the returned recipes when the protein goal is already satisfied', () => {
+  const meals = [dish('Рагу', [ing('Курица', 150)]), dish('Плов', [ing('Рис', 100)])];
+  const picked = pickDishes(
+    meals,
+    parsePantry('курица, рис'),
+    F,
+    { kcal: 400, protein: 0 },
+    () => n(300),
+    1,
+  );
+  expect(picked.shown).toHaveLength(1);
+  expect(picked.rejected).toEqual([]);
 });

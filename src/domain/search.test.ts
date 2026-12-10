@@ -5,6 +5,7 @@ import {
   editDistance,
   matchScore,
   search,
+  similarity,
   swapLayout,
   tokenize,
   tokenScore,
@@ -171,4 +172,10 @@ describe('word forms', () => {
     expect(tokenScore('гречка', 'гречка')).toBe(3);
     expect(tokenScore('мясо', 'масло')).toBe(0);
   });
+});
+
+it('ranks the same Russian word in an inflected form and ignores an empty hint', () => {
+  const entry = buildIndex([item('a', 'Груша')])[0]!;
+  expect(similarity(entry, 'груши')).toBe(0.8);
+  expect(similarity(entry, '  ')).toBe(0);
 });
