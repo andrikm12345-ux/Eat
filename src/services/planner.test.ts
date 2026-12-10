@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest';
-import { repos } from '../db/repos';
+import { AppDB } from '../db/db';
+import { makeRepos, repos } from '../db/repos';
+import { importJson } from './backup';
+import { buildSnapshot } from './sync';
 import { seedOnboarded } from '../test/seed';
-import { changePlan, dropMeal, eatPlanned, planMeal, readPlan } from './planner';
+import {
+  addFamilyMember,
+  changePlan,
+  dropMeal,
+  eatPlanned,
+  planMeal,
+  readPlan,
+  removeFamilyMember,
+} from './planner';
 
 it('counts eaten food once, separates planned and actual amounts and ignores deleted plans', async () => {
   await seedOnboarded();
@@ -44,4 +55,28 @@ it('counts eaten food once, separates planned and actual amounts and ignores del
   });
   await dropMeal(repos, dinner);
   expect(await readPlan(repos, date)).toMatchObject({ pending: [], actual: { kcal: 440 } });
+});
+
+it('keeps family members added independently on two devices and respects removal of a legacy member', async () => {
+  const other = makeRepos(new AppDB('planner-family-second-device'));
+  try {
+    await seedOnboarded();
+    const date = '2026-12-10';
+    await repos.settings.set('plannerFamily', [{ id: 'legacy', name: 'Ира', diaryKcal: 1500 }]);
+    await importJson(other, await buildSnapshot(repos), 'merge');
+    await addFamilyMember(repos, 'Лев', 1800);
+    await addFamilyMember(other, 'Нина', 2000);
+    await removeFamilyMember(other, 'legacy');
+
+    await importJson(other, await buildSnapshot(repos), 'merge');
+    await importJson(repos, await buildSnapshot(other), 'merge');
+
+    for (const device of [repos, other]) {
+      expect(
+        (await readPlan(device, date)).familyPortions.map((member) => member.name).sort(),
+      ).toEqual(['Лев', 'Нина']);
+    }
+  } finally {
+    await other.db.delete();
+  }
 });

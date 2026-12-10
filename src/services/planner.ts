@@ -8,7 +8,8 @@ import { itemFromFood } from './entries';
 import { portionItem, rescaleQuantity } from './portions';
 
 export type FamilyMember = { id: string; name: string; diaryKcal: number };
-export const FAMILY_KEY = 'plannerFamily';
+const FAMILY_KEY = 'plannerFamily';
+const FAMILY_PREFIX = FAMILY_KEY + ':';
 type Ingredient = { name: string; id: string; grams: number; cost?: number };
 export type PlannedMeal = {
   id: string;
@@ -21,6 +22,31 @@ export type PlannedMeal = {
 const prefix = 'foodPlan:';
 const keyOf = (id: string) => prefix + id;
 const entryId = (meal: PlannedMeal) => 'planned-' + meal.id;
+
+export async function listFamilyMembers(r: Repos): Promise<FamilyMember[]> {
+  const [legacy, records] = await Promise.all([
+    r.settings.get<FamilyMember[]>(FAMILY_KEY, []),
+    r.db.settings.where('key').startsWith(FAMILY_PREFIX).toArray(),
+  ]);
+  const members = new Map(legacy.map((member) => [member.id, member]));
+  for (const record of records) {
+    const id = record.key.slice(FAMILY_PREFIX.length);
+    const member = record.value as FamilyMember | null;
+    if (record.deletedAt || !member) members.delete(id);
+    else members.set(id, member);
+  }
+  return [...members.values()];
+}
+
+export async function addFamilyMember(r: Repos, name: string, diaryKcal: number): Promise<void> {
+  const id = newId();
+  await r.settings.set(FAMILY_PREFIX + id, { id, name, diaryKcal });
+}
+
+export function removeFamilyMember(r: Repos, id: string): Promise<void> {
+  // Keep the removal in synced settings so a legacy or offline copy cannot bring it back.
+  return r.settings.set(FAMILY_PREFIX + id, null);
+}
 
 const resize = (item: EntryItem, factor: number) =>
   item.quantity
@@ -84,7 +110,7 @@ export async function readPlan(r: Repos, date: string) {
     r.goals.goalFor(date),
     r.profile.get(),
     r.workouts.where('date', date),
-    r.settings.get<FamilyMember[]>(FAMILY_KEY, []),
+    listFamilyMembers(r),
   ]);
   const meals = settings
     .filter((s) => !s.deletedAt && s.value)

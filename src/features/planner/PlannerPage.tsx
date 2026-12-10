@@ -1,23 +1,23 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { newId } from '../../db/ids';
 import { repos } from '../../db/repos';
 import { toLocalTime } from '../../domain/dates';
 import { formatGrams, formatKcal } from '../../domain/format';
 import { toast, useUi } from '../../state/ui';
 import { amountLabel } from '../../services/portions';
 import {
+  addFamilyMember,
   changePlan,
   dropMeal,
   eatPlanned,
-  FAMILY_KEY,
   familyPortion,
-  type FamilyMember,
   isMealLogged,
+  listFamilyMembers,
   macroSummary,
   planMeal,
   readPlan,
+  removeFamilyMember,
   type PlannedMeal,
 } from '../../services/planner';
 import { DateField, TimeField } from '../../ui/DateTimeFields';
@@ -31,7 +31,7 @@ export default function PlannerPage() {
   const [time, setTime] = useState(() => toLocalTime(new Date()));
   const [relative, setRelative] = useState('');
   const [relativeKcal, setRelativeKcal] = useState<number | null>(null);
-  const family = useLiveQuery(() => repos.settings.get<FamilyMember[]>(FAMILY_KEY, []), []);
+  const family = useLiveQuery(() => listFamilyMembers(repos), []);
   const [food, setFood] = useState('');
   const [amount, setAmount] = useState<number | null>(null);
   const [logging, setLogging] = useState<PlannedMeal | null>(null);
@@ -103,15 +103,7 @@ export default function PlannerPage() {
               <span>
                 {person.name} · {formatKcal(person.diaryKcal)} ккал
               </span>
-              <Button
-                variant="text"
-                onClick={() =>
-                  void repos.settings.set(
-                    FAMILY_KEY,
-                    family.filter((p) => p.id !== person.id),
-                  )
-                }
-              >
+              <Button variant="text" onClick={() => void removeFamilyMember(repos, person.id)}>
                 Убрать
               </Button>
             </Row>
@@ -128,11 +120,7 @@ export default function PlannerPage() {
             disabled={!relative.trim() || !relativeKcal || relativeKcal <= 0}
             onClick={async () => {
               if (!relative.trim() || !relativeKcal || relativeKcal <= 0) return;
-              const previous = await repos.settings.get<FamilyMember[]>(FAMILY_KEY, []);
-              await repos.settings.set(FAMILY_KEY, [
-                ...previous,
-                { id: newId(), name: relative.trim(), diaryKcal: relativeKcal },
-              ]);
+              await addFamilyMember(repos, relative.trim(), relativeKcal);
               setRelative('');
               setRelativeKcal(null);
             }}
