@@ -1,17 +1,8 @@
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type CSSProperties,
-  type PointerEvent,
-  type ReactNode,
-} from 'react';
+import { useEffect, useId, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ru } from '../i18n/ru';
 import { IconClose } from './icons';
 import { motionEnabled } from './motion';
-import { useSky } from './sky/useSky';
 import styles from './BottomSheet.module.css';
 
 type Props = {
@@ -23,7 +14,6 @@ type Props = {
 
 export function BottomSheet({ open, title, onClose, children }: Props) {
   const titleId = useId();
-  const { sky } = useSky();
   const sheetRef = useRef<HTMLDivElement>(null);
   // Stay on screen for a moment after closing so the sheet can slide away.
   const [shown, setShown] = useState(open);
@@ -86,11 +76,6 @@ export function BottomSheet({ open, title, onClose, children }: Props) {
   };
 
   if (!shown) return null;
-  const skyStyle = {
-    '--sky-top': sky.top,
-    '--sky-mid': sky.mid,
-    '--sky-bottom': sky.bottom,
-  } as CSSProperties;
   const closing = !open;
 
   // Rendered straight into <body>: inside an animated page a fixed element would be sized
@@ -110,7 +95,7 @@ export function BottomSheet({ open, title, onClose, children }: Props) {
         aria-labelledby={titleId}
         tabIndex={-1}
       >
-        <div className={`${styles.top} ${sky.dark ? styles.dark : styles.light}`} style={skyStyle}>
+        <div className={styles.top}>
           <div
             className={styles.dragZone}
             onPointerDown={onDown}

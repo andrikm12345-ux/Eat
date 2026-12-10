@@ -1,8 +1,7 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router';
 import { ru } from '../i18n/ru';
 import { NAV_ITEMS } from './navItems';
-import { useSky } from './sky/useSky';
 import styles from './BottomNav.module.css';
 
 /**
@@ -10,12 +9,6 @@ import styles from './BottomNav.module.css';
  * exactly in the middle of the screen, just above the bar, so the five tabs keep equal room.
  */
 export function BottomNav({ fab }: { fab?: ReactNode }) {
-  const { sky } = useSky();
-  const style = {
-    '--nav-a': sky.top,
-    '--nav-b': sky.mid,
-    '--nav-c': sky.bottom,
-  } as CSSProperties;
   const link = (item: (typeof NAV_ITEMS)[number]) => {
     const { to, label, Icon, end } = item;
     return (
@@ -33,11 +26,7 @@ export function BottomNav({ fab }: { fab?: ReactNode }) {
     );
   };
   return (
-    <nav
-      className={`${styles.nav} ${sky.dark ? styles.dark : styles.light}`}
-      style={style}
-      aria-label={ru.nav.label}
-    >
+    <nav className={styles.nav} aria-label={ru.nav.label}>
       {NAV_ITEMS.map(link)}
       {fab && <div className={styles.fabSlot}>{fab}</div>}
     </nav>

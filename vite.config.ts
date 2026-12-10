@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import packageInfo from './package.json' with { type: 'json' };
 
 const { version } = packageInfo;
-const THEME_LIGHT = '#f4f1ec';
+const THEME_LIGHT = '#f4f6f3';
 /** Build commit: Netlify gives COMMIT_REF, Vercel VERCEL_GIT_COMMIT_SHA. */
 const COMMIT = process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '';
 
@@ -41,8 +41,8 @@ export default defineConfig(({ mode }) => ({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'Дневник',
-        short_name: 'Дневник',
+        name: 'CaloriQ',
+        short_name: 'CaloriQ',
         description: 'Личный дневник питания и веса',
         lang: 'ru',
         dir: 'ltr',

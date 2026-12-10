@@ -16,7 +16,7 @@
   <application
     android:allowBackup="false"
     android:icon="@mipmap/ic_launcher"
-    android:label="Дневник"
+    android:label="CaloriQ"
     android:theme="@style/EatTheme"
     android:usesCleartextTraffic="false">
     <activity

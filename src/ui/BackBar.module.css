@@ -8,13 +8,8 @@
   padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) 20px
     calc(10px + var(--safe-left));
   border-radius: 0 0 24px 24px;
-  background: linear-gradient(
-    180deg,
-    var(--sky-top) 0%,
-    var(--sky-mid) 60%,
-    var(--sky-bottom) 100%
-  );
-  box-shadow: 0 8px 22px rgb(0 0 0 / 0.12);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   transition: background 1s linear;
   /* The page below already pads for the safe area; don't count it twice. */
   margin-bottom: calc(-1 * var(--safe-top));

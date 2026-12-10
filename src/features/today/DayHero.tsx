@@ -15,7 +15,7 @@ import { FriendsShortcut } from '../friends/FriendsShortcut';
 import { dayTitle } from './dayTitle';
 import { useSwipe } from './useDaySwipe';
 import { SkyHeader } from '../../ui/sky/SkyHeader';
-import { useSky } from '../../ui/sky/useSky';
+import { useNow } from '../../ui/sky/useSky';
 import { dayPins, greetingAt, linePos, slotNow, SLOTS, type Pin, type Slot } from './scene';
 import styles from './dayHero.module.css';
 
@@ -92,7 +92,8 @@ export function DayHero({
 }) {
   const setDate = useUi((s) => s.setDate);
   const openAdd = useUi((s) => s.openAdd);
-  const { now, hours } = useSky();
+  const now = useNow();
+  const hours = now.getHours() + now.getMinutes() / 60;
   const today = toLocalDate(now);
   const login = useLiveQuery(() => repos.settings.get<string>(ACCOUNT.login, ''), []);
   const streaks = useLiveQuery(() => loadStreaks(repos, today), [today, entries.length]);
@@ -148,7 +149,7 @@ export function DayHero({
     <SkyHeader label={t.flowTitle}>
       <div className={styles.top}>
         <div className={styles.avatar} aria-hidden="true">
-          {name ? name.charAt(0) : '🙂'}
+          {name ? name.charAt(0) : 'C'}
         </div>
         <div className={styles.hello}>
           <span className={styles.muted}>{h.greet[greetingAt(hours)]}</span>
@@ -157,7 +158,7 @@ export function DayHero({
         <FriendsShortcut />
         {streaks && streaks.log.current > 0 && (
           <Link to="/more/achievements" className={styles.streak}>
-            <span aria-hidden="true">🔥</span> {h.streak(streaks.log.current)}
+            {h.streak(streaks.log.current)}
           </Link>
         )}
       </div>
@@ -197,6 +198,24 @@ export function DayHero({
         </button>
       </div>
 
+      <p className={styles.kcal}>
+        <b>{formatKcal(totals.kcal)}</b> <span className={styles.muted}>{h.kcalOf}</span>{' '}
+        <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
+        <span className={styles.muted}>{ru.units.kcal}</span>
+        {left !== null && (
+          <span className={`${styles.remain} ${over ? styles.overText : ''}`}>
+            {over ? h.over(formatKcal(-left)) : h.left(formatKcal(left))}
+          </span>
+        )}
+      </p>
+      {!!goal?.kcal && (
+        <progress
+          className={styles.energy}
+          aria-label="Калории за день"
+          value={Math.min(totals.kcal, goal.kcal)}
+          max={goal.kcal}
+        />
+      )}
       <div className={styles.macros}>
         {macro(ru.foods.protein, totals.protein, goal?.protein, 'var(--hero-protein)')}
         {macro(ru.foods.fat, totals.fat, goal?.fat, 'var(--hero-fat)')}
@@ -232,17 +251,6 @@ export function DayHero({
           </button>
         ))}
       </div>
-
-      <p className={styles.kcal}>
-        <b>{formatKcal(totals.kcal)}</b> <span className={styles.muted}>{h.kcalOf}</span>{' '}
-        <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
-        <span className={styles.muted}>{ru.units.kcal}</span>
-        {left !== null && entries.length > 0 && (
-          <span className={`${styles.remain} ${over ? styles.overText : ''}`}>
-            {over ? h.over(formatKcal(-left)) : h.left(formatKcal(left))}
-          </span>
-        )}
-      </p>
 
       {done && !android ? (
         <button type="button" className={styles.cta} onClick={share}>

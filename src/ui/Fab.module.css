@@ -1,16 +1,14 @@
 /* The round "+" floating in the middle of the screen, just above the bottom bar. */
 .fab {
-  width: 62px;
-  height: 62px;
+  width: 52px;
+  height: 52px;
   border: none;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 35% 30%, #d4f7b4, var(--sky-accent) 60%, #8fcf63);
+  background: var(--accent);
   color: var(--sky-accent-ink);
-  box-shadow:
-    0 8px 22px rgb(40 80 20 / 0.32),
-    0 0 0 5px rgb(255 255 255 / 0.55);
+  box-shadow: var(--shadow-1);
   cursor: pointer;
   animation: fab-in 0.45s var(--ease-spring) both;
   transition: transform 0.15s ease;

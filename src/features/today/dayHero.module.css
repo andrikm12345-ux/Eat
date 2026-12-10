@@ -28,8 +28,8 @@
   font-size: 22px;
   font-weight: var(--fw-bold);
   color: #3a2406;
-  background: radial-gradient(circle at 35% 30%, #ffe39a, #f1a63a 70%, #d9822a);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+  background: var(--accent-soft);
+  box-shadow: none;
 }
 .hello {
   display: flex;
@@ -183,7 +183,7 @@
   background: var(--hero-line);
 }
 .fill {
-  background: #b6e98e;
+  background: var(--accent);
   transition: width 0.8s var(--ease-out);
 }
 .nowMark {
@@ -225,9 +225,9 @@
     transform 0.3s var(--ease-spring);
 }
 .dotOn {
-  background: #b6e98e;
-  color: #1d3b2f;
-  box-shadow: 0 0 0 5px rgb(182 233 142 / 0.28);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: 0 0 0 4px var(--accent-soft);
 }
 .pin:active .dot {
   transform: scale(0.92);
@@ -253,7 +253,7 @@
   padding: 1px 6px;
   border-radius: var(--r-pill);
   background: #eaffdf;
-  color: #1d3b2f;
+  color: var(--accent-contrast);
   font-size: 11px;
   font-weight: var(--fw-bold);
 }
@@ -284,12 +284,12 @@
   padding: 11px 16px;
   border: none;
   border-radius: var(--r-pill);
-  background: #b6e98e;
-  color: #173326;
+  background: var(--accent);
+  color: var(--accent-contrast);
   font: inherit;
   font-weight: 800;
   font-size: var(--fs-4);
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+  box-shadow: none;
   cursor: pointer;
   transition: transform 0.15s ease;
 }
@@ -309,4 +309,29 @@
   font-size: var(--fs-4);
   font-weight: var(--fw-bold);
   color: var(--hero-status);
+}
+
+.kcal > b:first-child {
+  font-size: clamp(36px, 10vw, 52px);
+  letter-spacing: -0.045em;
+}
+.energy {
+  display: block;
+  margin: var(--sp-3) auto var(--sp-5);
+  height: 6px;
+  width: min(84%, 380px);
+  border: none;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  color: var(--accent);
+  background: var(--surface-2);
+}
+.energy::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+.energy::-webkit-progress-value {
+  background: var(--accent);
+}
+.energy::-moz-progress-bar {
+  background: var(--accent);
 }

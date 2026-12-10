@@ -10,12 +10,12 @@
   --green-100: #d3eae4;
   --green-300: #7dbfb1;
   --green-500: #2a8577;
-  --green-600: #1f7266;
+  --green-600: #276146;
   --green-700: #185a51;
   --green-800: #124840;
 
   /* ---- surfaces and text (light) ---- */
-  --bg: #f4f1ec;
+  --bg: #f4f6f3;
   --surface: #ffffff;
   --surface-2: #eceee9; /* raised / inset */
   --text: #16201d;
@@ -40,11 +40,7 @@
   --accent-wash: var(--green-50);
   --accent-contrast: #ffffff;
   /* White text needs >= 4.5:1 on every point of the gradient, so it only gets darker. */
-  --accent-grad: linear-gradient(
-    145deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent) 82%, black)
-  );
+  --accent-grad: var(--accent);
   --glow: rgb(31 114 102 / 0.28);
 
   /* ---- status ---- */
@@ -84,34 +80,34 @@
   --on-kind: #ffffff;
 
   /* ---- coloured cards: one soft tone per theme ---- */
-  --tone-food: linear-gradient(140deg, #ffffff 0%, #fff0dc 100%);
-  --tone-weight: linear-gradient(140deg, #f3fbec 0%, #d6f0c2 100%);
-  --tone-water: linear-gradient(140deg, #f0f8ff 0%, #cde6fc 100%);
-  --tone-activity: linear-gradient(140deg, #faf4ff 0%, #e4d6ff 100%);
-  --tone-sun: linear-gradient(140deg, #fffaf0 0%, #ffe2ad 100%);
-  --tone-rose: linear-gradient(140deg, #fff5f7 0%, #ffd2dc 100%);
-  --tone-sand: linear-gradient(140deg, #fbf8f3 0%, #eadfce 100%);
-  --tone-mint: linear-gradient(140deg, #f0fbf7 0%, #c6eedd 100%);
-  --tone-sky: linear-gradient(140deg, #f2f4ff 0%, #d0d8ff 100%);
-  --card-plain: linear-gradient(160deg, #ffffff 40%, #fbf7f1 100%);
-  --tone-edge: rgb(255 255 255 / 0.7);
+  --tone-food: var(--surface);
+  --tone-weight: var(--surface);
+  --tone-water: var(--surface);
+  --tone-activity: var(--surface);
+  --tone-sun: var(--surface);
+  --tone-rose: var(--surface);
+  --tone-sand: var(--surface);
+  --tone-mint: var(--surface);
+  --tone-sky: var(--surface);
+  --card-plain: var(--surface);
+  --tone-edge: var(--border);
   --chip-on-tone: rgb(255 255 255 / 0.85);
   --water: #3d97f0;
-  --sky-accent: #b6e98e;
-  --btn-main: linear-gradient(180deg, #ccf3a9 0%, #9edb6c 100%);
-  --btn-main-ink: #173326;
+  --sky-accent: var(--accent);
+  --btn-main: var(--accent);
+  --btn-main-ink: var(--accent-contrast);
   --btn-main-glow: rgb(90 150 50 / 0.3);
   --btn-soft: #ffffff;
   --field-bg: #ffffff;
   --field-shadow: 0 2px 8px rgb(60 40 20 / 0.06);
   --picked: #5cb83f;
   --picked-soft: #ecf9e1;
-  --sky-accent-ink: #1d3b2f;
+  --sky-accent-ink: var(--accent-contrast);
 
   /* ---- shadows: two soft steps ---- */
   --shadow-1: 0 1px 2px rgb(20 40 30 / 0.05), 0 4px 14px rgb(20 40 30 / 0.05);
   --shadow-2: 0 10px 30px rgb(20 40 30 / 0.16), 0 2px 6px rgb(20 40 30 / 0.08);
-  --shadow-card: var(--shadow-1);
+  --shadow-card: none;
   --shadow: var(--shadow-2);
 
   /* ---- type ---- */
@@ -143,9 +139,9 @@
   --gutter: var(--sp-4);
 
   /* ---- radius ---- */
-  --r-field: 16px; /* fields, buttons, chips */
-  --r-card: 20px;
-  --r-sheet: 28px;
+  --r-field: 12px; /* fields, buttons, chips */
+  --r-card: 16px;
+  --r-sheet: 22px;
   --r-pill: 999px;
   --radius: var(--r-card);
   --radius-sm: var(--r-field);
@@ -179,7 +175,7 @@
     --green-100: #1d3a35;
     --green-300: #3f8f82;
     --green-500: #4aa898;
-    --green-600: #57bfae;
+    --green-600: #8ed1ab;
     --green-700: #8ad6c8;
     --green-800: #b5e6dc;
 
@@ -226,15 +222,15 @@
     --kind-deepen: 0%;
     --on-kind: #0b1a17;
 
-    --tone-food: linear-gradient(140deg, #1f1d19 0%, #2f2619 100%);
-    --tone-weight: linear-gradient(140deg, #1a211a 0%, #213321 100%);
-    --tone-water: linear-gradient(140deg, #171f28 0%, #1a2e42 100%);
-    --tone-activity: linear-gradient(140deg, #1e1b26 0%, #2c2443 100%);
-    --tone-sun: linear-gradient(140deg, #211e16 0%, #3a2e14 100%);
-    --tone-rose: linear-gradient(140deg, #231a1d 0%, #3c2229 100%);
-    --tone-sand: linear-gradient(140deg, #1f1d1a 0%, #2f2a22 100%);
-    --tone-mint: linear-gradient(140deg, #172320 0%, #1b3a30 100%);
-    --tone-sky: linear-gradient(140deg, #1a1c27 0%, #232a48 100%);
+    --tone-food: var(--surface);
+    --tone-weight: var(--surface);
+    --tone-water: var(--surface);
+    --tone-activity: var(--surface);
+    --tone-sun: var(--surface);
+    --tone-rose: var(--surface);
+    --tone-sand: var(--surface);
+    --tone-mint: var(--surface);
+    --tone-sky: var(--surface);
     --card-plain: var(--surface);
     --btn-soft: var(--surface-2);
     --field-bg: var(--surface-2);
@@ -242,7 +238,7 @@
     --picked: #8fd16a;
     --picked-soft: #1f3320;
     --btn-main-glow: rgb(140 210 100 / 0.18);
-    --tone-edge: rgb(255 255 255 / 0.06);
+    --tone-edge: var(--border);
     --chip-on-tone: rgb(255 255 255 / 0.08);
     --water: #6fb4f7;
 

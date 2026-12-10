@@ -403,7 +403,7 @@ public final class MainActivity extends Activity {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
                     if (release == null) {
-                        if (manual) message("Установлена актуальная версия «Дневника».");
+                        if (manual) message("Установлена актуальная версия CaloriQ.");
                         else if (!AndroidNotifications.state(this).getString("token", "").isEmpty()) allowNotifications(false);
                     } else {
                         requiredRelease = release;
