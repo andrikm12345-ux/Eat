@@ -60,10 +60,10 @@
   --attention-text: var(--warning);
 
   /* ---- nutrients (identical on every screen and chart) ---- */
-  --macro-protein: #26897c;
-  --macro-fat: #c48a14;
-  --macro-carbs: #4f76cc;
-  --macro-fiber: #6f9a35;
+  --macro-protein: #1c6d55;
+  --macro-fat: #81560b;
+  --macro-carbs: #365cb0;
+  --macro-fiber: #4d6c25;
 
   /* ---- workout kinds ---- */
   --kind-bars: #1f8f7e;
