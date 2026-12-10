@@ -6,6 +6,7 @@ import {
   retailUrl,
   safeWebUrl,
   supportsRetailExtract,
+  YANDEX_FOOD_DOMAINS,
 } from './retailEvidence.js';
 import { json, readJson } from './http.js';
 import { session } from './sharedAi.js';
@@ -90,13 +91,94 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
 
   const stores = retailerDomains(query);
   const manufacturers = manufacturerDomains(query);
-  const domains = stores.length ? [...new Set([...stores, ...manufacturers])] : [];
+  const otherStores = stores.filter((host) => !YANDEX_FOOD_DOMAINS.includes(host));
   const fetchImpl = d.fetchImpl ?? fetch;
+  const byBarcode = /^(?:штрихкод\s+)?\d{8,14}$/iu.test(query);
+  let yandex: SearchHit[] = [];
+  if (!byBarcode) {
+    const priorityDeadline = Math.min(deadline, performance.now() + 2900);
+    const first = await searchTavily(query, YANDEX_FOOD_DOMAINS, fetchImpl, apiKey, 1800);
+    if (Array.isArray(first)) {
+      yandex = first.filter(isYandexCard);
+      await verifyCards(yandex, query, fetchImpl, d.now(), priorityDeadline);
+      const confirmed = yandex.filter(
+        (hit) =>
+          (hit.variants ?? (hit.evidence ? [hit.evidence] : [])).every((candidate) =>
+            sameRequestedProduct(query, candidate),
+          ) && Boolean(hit.evidence || hit.variants?.length),
+      );
+      if (confirmed.length) return json({ results: confirmed });
+    } else {
+      const error = (await first.clone().json()) as { status?: number };
+      if ([401, 403, 429, 432].includes(error.status ?? 0)) return first;
+    }
+  }
+
+  const domains = otherStores.length ? [...new Set([...otherStores, ...manufacturers])] : [];
+  const fallback = await searchTavily(
+    query,
+    domains,
+    fetchImpl,
+    apiKey,
+    Math.max(1, Math.min(4500, Math.floor(deadline - performance.now() - 900))),
+  );
+  if (!Array.isArray(fallback)) {
+    return yandex.length ? json({ results: unconfirmed(yandex) }) : fallback;
+  }
+  const fallbackCards = byBarcode ? fallback : fallback.filter((hit) => !isYandexCard(hit));
+  await verifyCards(fallbackCards, query, fetchImpl, d.now(), deadline, apiKey);
+  const combined = new Map<string, SearchHit>();
+  for (const hit of [...fallback, ...unconfirmed(yandex)]) {
+    if (!combined.has(hit.url)) combined.set(hit.url, hit);
+  }
+  return json({ results: [...combined.values()].slice(0, 7) });
+}
+
+function isYandexCard({ url }: SearchHit) {
+  return YANDEX_FOOD_DOMAINS.includes(new URL(url).hostname.replace(/^www\./, ''));
+}
+
+function unconfirmed(hits: SearchHit[]) {
+  return hits.map(({ title, url, content }) => ({ title, url, content }));
+}
+
+function sameRequestedProduct(query: string, candidate: NutritionEvidence) {
+  const identity = (value: string) =>
+    (
+      value
+        .toLowerCase()
+        .replaceAll('ё', 'е')
+        .replace(/калорийность бжу на 100 г вес 1 шт$/u, '')
+        .replace(
+          /(?<!\p{L})(?:яндекс(?:\s+ед[аыуе])?|лавк[аиуеой]*|раздел|кбжу|бжу|калорийность|найди|со вкусом)(?!\p{L})/gu,
+          '',
+        )
+        .replace(/(\d)(г|кг|мл|л)(?!\p{L})/gu, '$1 $2')
+        .match(/[\p{L}\p{N}]+(?:[.,]\d+)?%?/gu) ?? []
+    )
+      .sort()
+      .join(' ');
+  const requested = identity(query);
+  if (!requested) return false;
+  const weight = candidate.packageGrams ? `${candidate.packageGrams} г` : '';
+  const volume = candidate.packageMilliliters ? `${candidate.packageMilliliters} мл` : '';
+  return [candidate.name, `${candidate.name} ${weight || volume}`].some(
+    (name) => identity(name) === requested,
+  );
+}
+
+async function searchTavily(
+  query: string,
+  domains: string[],
+  fetchImpl: typeof fetch,
+  apiKey: string,
+  timeout: number,
+): Promise<SearchHit[] | Response> {
   let upstream: Response;
   try {
     upstream = await fetchImpl(ENDPOINT, {
       method: 'POST',
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(timeout),
       headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         query,
@@ -116,10 +198,9 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   } catch {
     return json({ error: 'search_upstream_failed' }, 502);
   }
-  const results: SearchHit[] = (Array.isArray(raw.results) ? raw.results : [])
-    .map((r) => r as Record<string, unknown>)
+  return (Array.isArray(raw?.results) ? raw.results : [])
     .filter(
-      (r) => typeof r.url === 'string' && !!safeWebUrl(r.url) && typeof r.content === 'string',
+      (r) => typeof r?.url === 'string' && !!safeWebUrl(r.url) && typeof r.content === 'string',
     )
     .slice(0, domains.length ? 7 : MAX_RESULTS)
     .map((r) => ({
@@ -127,6 +208,16 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
       url: String(r.url),
       content: String(r.content).slice(0, MAX_SNIPPET),
     }));
+}
+
+async function verifyCards(
+  results: SearchHit[],
+  query: string,
+  fetchImpl: typeof fetch,
+  now: number,
+  deadline: number,
+  apiKey?: string,
+) {
   const articles = new Set(query.match(/(?<![\p{L}\p{N}])\d{5,14}(?![\p{L}\p{N}])/gu));
   const seenCards = new Set<string>();
   const cards = results.flatMap((hit) => {
@@ -144,12 +235,11 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   await Promise.all(
     selected.map(async (card) => {
       const { hit, cardUrl } = card;
-      const extract = card === extractCard ? { apiKey, deadline } : undefined;
-      const variants = await readRetailCard(cardUrl, fetchImpl, d.now(), extract);
+      const extract = apiKey && card === extractCard ? { apiKey, deadline } : undefined;
+      const variants = await readRetailCard(cardUrl, fetchImpl, now, extract, deadline);
       if (variants.length) hit.url = cardUrl;
       if (variants.length === 1 && variants[0]) hit.evidence = variants[0];
       else if (variants.length > 1) hit.variants = variants;
     }),
   );
-  return json({ results });
 }

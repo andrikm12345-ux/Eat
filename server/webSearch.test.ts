@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { register } from './handlers.js';
-import { searchStatus, webSearch } from './webSearch.js';
+import { searchStatus, webSearch, type SearchHit } from './webSearch.js';
 import type { Deps, Store } from './types.js';
 
 const T0 = Date.UTC(2026, 10, 1, 12, 0, 0);
@@ -120,9 +120,105 @@ describe('web search endpoint', () => {
     expect(calls[0]?.url).toBe('https://api.tavily.com/search');
     expect((calls[0]?.init.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
     expect(JSON.parse(String(calls[0]?.init.body))).toMatchObject({
+      include_domains: ['eda.yandex.ru', 'eats.yandex.ru', 'lavka.yandex.ru'],
+    });
+    expect(JSON.parse(String(calls[1]?.init.body))).toMatchObject({
       query: 'Жар Свежар треугольник',
       max_results: 4,
     });
+  });
+
+  const priorityCard = 'https://lavka.yandex.ru/good/test-chocolate';
+  const fallbackCard = 'https://vkusvill.ru/goods/test-12345/';
+
+  function productPage(name: string) {
+    return new Response(
+      '<script type="application/ld+json">' +
+        JSON.stringify({
+          '@type': 'Product',
+          name,
+          nutrition: {
+            servingSize: '100 g',
+            calories: '81 kcal',
+            proteinContent: '2.9 g',
+            fatContent: '2 g',
+            carbohydrateContent: '12.9 g',
+          },
+        }) +
+        '</script>',
+      { headers: { 'content-type': 'text/html' } },
+    );
+  }
+
+  it('returns an exact verified Yandex product without a second paid search', async () => {
+    const name = 'Коктейль Чудо шоколад 2% 960 г';
+    const searches: string[][] = [];
+    const { d } = setup({
+      fetchImpl: async (input, init) => {
+        if (String(input) === priorityCard) return productPage(name);
+        searches.push(JSON.parse(String(init?.body)).include_domains);
+        return Response.json({ results: [{ url: priorityCard, title: name, content: '' }] });
+      },
+    });
+    const token = await signUp(d, 'anna');
+    const response = await webSearch(
+      d,
+      post(token, { query: `Яндекс Еда Лавка ${name} калорийность БЖУ на 100 г вес 1 шт` }),
+    );
+    expect(await response.json()).toMatchObject({
+      results: [{ url: priorityCard, evidence: { nutrients: { kcal: 81 } } }],
+    });
+    expect(searches).toEqual([['eda.yandex.ru', 'eats.yandex.ru', 'lavka.yandex.ru']]);
+  });
+
+  it.each(['Коктейль Чудо ваниль 2% 960 г', 'Коктейль Чудо шоколад 2% 250 г'])(
+    'keeps searching when Yandex returns a different variant: %s',
+    async (variant) => {
+      const name = 'Коктейль Чудо шоколад 2% 960 г';
+      let searches = 0;
+      const { d } = setup({
+        fetchImpl: async (input) => {
+          if (String(input) === priorityCard) return productPage(variant);
+          if (String(input) === fallbackCard) return productPage(name);
+          const url = ++searches === 1 ? priorityCard : fallbackCard;
+          return Response.json({ results: [{ url, title: name, content: '' }] });
+        },
+      });
+      const token = await signUp(d, 'anna');
+      const response = await webSearch(d, post(token, { query: name }));
+      const payload = (await response.json()) as { results: SearchHit[] };
+      expect(payload.results[0]).toMatchObject({ url: fallbackCard, evidence: { name } });
+      expect(payload.results[1]?.evidence).toBeUndefined();
+      expect(searches).toBe(2);
+    },
+  );
+
+  it.each(['сыр', 'Коктейль молочный Чудо шоколад 2% 960 г '.repeat(12)])(
+    'falls back after the Yandex lookup fails and bounds the query length: %s',
+    async (query) => {
+      const searches: Array<{ query: string; include_domains?: string[] }> = [];
+      const { d } = setup({
+        fetchImpl: async (_input, init) => {
+          searches.push(JSON.parse(String(init?.body)));
+          return searches.length === 1 ? new Response('', { status: 504 }) : Response.json(hits);
+        },
+      });
+      const token = await signUp(d, 'anna');
+      const response = await webSearch(d, post(token, { query }));
+      expect(response.status).toBe(200);
+      expect(searches).toHaveLength(2);
+      expect(searches[0]?.query).toBe(query.trim().slice(0, 300));
+      expect(searches[1]?.query).toBe(searches[0]?.query);
+      expect(searches[1]?.include_domains).toBeUndefined();
+    },
+  );
+
+  it('keeps the existing unrestricted barcode search', async () => {
+    const { d, calls } = setup();
+    const token = await signUp(d, 'anna');
+    expect((await webSearch(d, post(token, { query: 'штрихкод 5449000000996' }))).status).toBe(200);
+    expect(calls).toHaveLength(1);
+    expect(JSON.parse(String(calls[0]?.init.body)).include_domains).toBeUndefined();
   });
 
   it('rejects empty queries and bad bodies', async () => {

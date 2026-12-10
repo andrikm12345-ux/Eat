@@ -2,9 +2,10 @@ import type { NutritionEvidence, Nutrients } from '../src/domain/types.js';
 import { readLavkaNutrition } from './lavkaEvidence.js';
 import { readChudoExtract, readChudoNutrition } from './chudoEvidence.js';
 
+export const YANDEX_FOOD_DOMAINS = ['eda.yandex.ru', 'eats.yandex.ru', 'lavka.yandex.ru'];
 const STORES: Record<string, string[]> = {
-  'Яндекс Еда': ['eda.yandex.ru', 'eats.yandex.ru'],
-  'Яндекс Лавка': ['lavka.yandex.ru'],
+  'Яндекс Еда': YANDEX_FOOD_DOMAINS.slice(0, 2),
+  'Яндекс Лавка': YANDEX_FOOD_DOMAINS.slice(2),
   Пятёрочка: ['5ka.ru'],
   Магнит: ['magnit.ru'],
   Перекрёсток: ['perekrestok.ru'],
@@ -309,6 +310,7 @@ export async function readRetailCard(
   fetchImpl: typeof fetch,
   now: number,
   extract?: ExtractOptions,
+  deadline = extract?.deadline,
 ) {
   const url = retailUrl(raw);
   if (!url) return [];
@@ -316,10 +318,13 @@ export async function readRetailCard(
     extract && supportsRetailExtract(url.href)
       ? () => extractRetail(url, fetchImpl, now, extract)
       : () => [];
+  const remaining =
+    deadline === undefined ? 2200 : Math.min(2200, Math.floor(deadline - performance.now()));
+  if (remaining < 1) return [];
   try {
     const response = await fetchImpl(url, {
       redirect: 'error',
-      signal: AbortSignal.timeout(2200),
+      signal: AbortSignal.timeout(remaining),
       headers: { accept: 'text/html' },
     });
     if (response.redirected || [401, 403, 404, 410, 429, 451].includes(response.status)) return [];
