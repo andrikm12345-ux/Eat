@@ -33,7 +33,7 @@ export function safeWebUrl(raw: string): URL | undefined {
   }
 }
 
-function retailUrl(raw: string) {
+export function retailUrl(raw: string) {
   const url = safeWebUrl(raw);
   if (
     !url ||
@@ -43,6 +43,12 @@ function retailUrl(raw: string) {
   )
     return;
   if (url.pathname === '/') return;
+  if (
+    url.hostname.replace(/^www\./, '') === 'vkusvill.ru' &&
+    /^\/goods\/[^/]+-\d+(?:\.html)?\/?$/.test(url.pathname)
+  ) {
+    url.pathname = url.pathname.replace(/(?:\.html)?\/?$/, '/');
+  }
   url.hash = '';
   return url;
 }

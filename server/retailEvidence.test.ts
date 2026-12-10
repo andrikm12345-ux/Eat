@@ -78,3 +78,15 @@ it('uses only exact allowed hosts and rejects redirects', async () => {
   );
   expect(retailerDomains('сырники Яндекс Лавки')).toContain('lavka.yandex.ru');
 });
+
+it('opens the canonical VkusVill product path without following a redirect', async () => {
+  const upstream = vi.fn(
+    async (_input: RequestInfo | URL) =>
+      new Response(card({}), { headers: { 'content-type': 'text/html' } }),
+  );
+  const canonical = 'https://vkusvill.ru/goods/test-42530/';
+  for (const suffix of ['.html', '']) {
+    await readRetailCard(canonical.slice(0, -1) + suffix, upstream, now);
+  }
+  expect(upstream.mock.calls.map(([input]) => String(input))).toEqual([canonical, canonical]);
+});

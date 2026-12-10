@@ -41,14 +41,20 @@ const MAX_EXCERPT = 350;
 
 export function formatWebContext(all: WebHit[]): WebContext | null {
   if (all.length === 0) return null;
-  const hits = all.some((h) => h.evidence)
-    ? [...all].sort((a, b) => Number(!!b.evidence) - Number(!!a.evidence)).slice(0, 5)
+  const hasCardData = (hit: WebHit) => Boolean(hit.evidence || hit.variants?.length);
+  const hits = all.some(hasCardData)
+    ? [...all].sort((a, b) => Number(hasCardData(b)) - Number(hasCardData(a))).slice(0, 5)
     : all.slice(0, MAX_HITS);
   const text = hits
-    .map(
-      (h, i) =>
-        `[${i + 1}] ${h.title} (${hostOf(h.url)}): ${h.evidence ? JSON.stringify({ basis: h.evidence.basis, ...h.evidence.nutrients }) : h.content.replace(/\s+/g, ' ').slice(0, MAX_EXCERPT)}`,
-    )
+    .map((hit, index) => {
+      let details = hit.content.replace(/\s+/g, ' ').slice(0, MAX_EXCERPT);
+      if (hit.evidence) {
+        details = JSON.stringify({ basis: hit.evidence.basis, ...hit.evidence.nutrients });
+      } else if (hit.variants?.length) {
+        details = 'В карточке несколько вариантов КБЖУ. Требуется уточнить производителя.';
+      }
+      return `[${index + 1}] ${hit.title} (${hostOf(hit.url)}): ${details}`;
+    })
     .join('\n');
   return {
     text,

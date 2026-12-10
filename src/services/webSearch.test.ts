@@ -45,6 +45,27 @@ describe('helpers', () => {
     expect(msg).toContain('Справка из интернета');
     expect(msg).toContain('230 ккал');
   });
+
+  it('preserves verified supplier variants ahead of unverified snippets', () => {
+    const url = 'https://vkusvill.ru/goods/test/';
+    const variants = [50, 65].map((kcal) => ({
+      name: 'Тестовый борщ',
+      url,
+      kind: 'retailer' as const,
+      basis: '100g' as const,
+      fetchedAt: '2026-12-10',
+      nutrients: { kcal, protein: 2, fat: 3, carbs: 4 },
+    }));
+    const web = formatWebContext([
+      hit,
+      { ...hit, url: 'https://shop.example/b' },
+      { ...hit, url: 'https://shop.example/c' },
+      { title: 'Тестовый борщ', url, content: '', variants },
+    ]);
+    expect(web?.sources[0]).toEqual({ title: 'Тестовый борщ', url, variants });
+    expect(web?.text).toContain('несколько вариантов');
+    expect(web?.text).not.toMatch(/"kcal":(50|65)/);
+  });
 });
 
 describe('searchWeb', () => {

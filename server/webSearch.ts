@@ -1,5 +1,5 @@
 import type { NutritionEvidence } from '../src/domain/types.js';
-import { readRetailCard, retailerDomains, safeWebUrl } from './retailEvidence.js';
+import { readRetailCard, retailerDomains, retailUrl, safeWebUrl } from './retailEvidence.js';
 import { json, readJson } from './http.js';
 import { session } from './sharedAi.js';
 import type { Deps } from './types.js';
@@ -115,13 +115,22 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
       url: String(r.url),
       content: String(r.content).slice(0, MAX_SNIPPET),
     }));
-  const ordered = [
-    ...results.filter((hit) => retailerDomains(hit.url).length),
-    ...results.filter((hit) => !retailerDomains(hit.url).length),
-  ];
+  const articles = new Set(query.match(/(?<![\p{L}\p{N}])\d{5,14}(?![\p{L}\p{N}])/gu));
+  const seenCards = new Set<string>();
+  const cards = results.flatMap((hit) => {
+    const url = retailUrl(hit.url);
+    if (!url || seenCards.has(url.href)) return [];
+    seenCards.add(url.href);
+    const exactArticle = url.pathname
+      .split(/[^\p{L}\p{N}]+/u)
+      .some((segment) => articles.has(segment));
+    return [{ hit, cardUrl: url.href, exactArticle }];
+  });
+  cards.sort((a, b) => Number(b.exactArticle) - Number(a.exactArticle));
   await Promise.all(
-    ordered.slice(0, 2).map(async (hit) => {
-      const variants = await readRetailCard(hit.url, fetchImpl, d.now());
+    cards.slice(0, 2).map(async ({ hit, cardUrl }) => {
+      const variants = await readRetailCard(cardUrl, fetchImpl, d.now());
+      if (variants.length) hit.url = cardUrl;
       if (variants.length === 1 && variants[0]) hit.evidence = variants[0];
       else if (variants.length > 1) hit.variants = variants;
     }),

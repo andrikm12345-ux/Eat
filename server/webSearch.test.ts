@@ -132,6 +132,30 @@ describe('web search endpoint', () => {
     expect((await webSearch(d, post(t, 'not json'))).status).toBe(400);
   });
 
+  it('checks the requested retailer article ahead of higher-ranked similar cards', async () => {
+    const cardUrl = 'https://vkusvill.ru/goods/test-42530/';
+    const requestedCards: string[] = [];
+    const { d } = setup({
+      fetchImpl: async (input) => {
+        const url = String(input);
+        if (url === 'https://api.tavily.com/search') {
+          return Response.json({
+            results: ['425301/', '67837/', '81010/', '42530.html', '42530'].map((path) => ({
+              url: `https://vkusvill.ru/goods/test-${path}`,
+              title: 'Тестовый борщ',
+              content: '',
+            })),
+          });
+        }
+        requestedCards.push(url);
+        return new Response('', { status: 404 });
+      },
+    });
+    const t = await signUp(d, 'anna');
+    expect((await webSearch(d, post(t, { query: 'ВкусВилл борщ 42530' }))).status).toBe(200);
+    expect(requestedCards).toEqual([cardUrl, 'https://vkusvill.ru/goods/test-425301/']);
+  });
+
   it('limits searches per user per day; the administrator is not limited', async () => {
     const { d } = setup();
     const t = await signUp(d, 'anna');
