@@ -208,10 +208,21 @@ describe('web search endpoint', () => {
       expect(response.status).toBe(200);
       expect(searches).toHaveLength(2);
       expect(searches[0]?.query).toBe(query.trim().slice(0, 300));
-      expect(searches[1]?.query).toBe(searches[0]?.query);
+      expect(searches[1]?.query).toBe(query === 'сыр' ? 'сыр КБЖУ на 100 г' : searches[0]?.query);
       expect(searches[1]?.include_domains).toBeUndefined();
     },
   );
+
+  it('drops the Yandex store words only when looking for other sources', async () => {
+    const { d, calls } = setup();
+    const token = await signUp(d, 'anna');
+    const query = 'Яндекс Еда раздел Лавка коктейль Чудо шоколад 2% 960 г';
+    await webSearch(d, post(token, { query }));
+    expect(JSON.parse(String(calls[0]?.init.body)).query).toBe(query);
+    expect(JSON.parse(String(calls[1]?.init.body))).toMatchObject({
+      query: 'коктейль Чудо шоколад 2% 960 г КБЖУ на 100 г',
+    });
+  });
 
   it('keeps the existing unrestricted barcode search', async () => {
     const { d, calls } = setup();

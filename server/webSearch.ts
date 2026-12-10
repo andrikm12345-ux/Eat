@@ -16,6 +16,8 @@ const ENDPOINT = 'https://api.tavily.com/search';
 const MAX_QUERY = 300;
 const MAX_RESULTS = 4;
 const MAX_SNIPPET = 600;
+const YANDEX_WORDS =
+  /(?<!\p{L})(?:яндекс(?:\s+(?:ед[ауыие]|лавк\p{L}*)|а)?|лавк[аиуеой]*|раздел)(?!\p{L})/giu;
 
 export type SearchHit = {
   title: string;
@@ -115,8 +117,18 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   }
 
   const domains = otherStores.length ? [...new Set([...otherStores, ...manufacturers])] : [];
+  const stripped = stores.some((host) => YANDEX_FOOD_DOMAINS.includes(host))
+    ? query.replace(YANDEX_WORDS, ' ').replace(/\s+/g, ' ').trim()
+    : query;
+  const fallbackName = stripped || query;
+  const fallbackQuery =
+    !byBarcode &&
+    (fallbackName.length <= 20 || fallbackName !== query) &&
+    !/бжу|калорийност|пищев/iu.test(fallbackName)
+      ? `${fallbackName} КБЖУ на 100 г`.slice(0, MAX_QUERY)
+      : fallbackName;
   const fallback = await searchTavily(
-    query,
+    fallbackQuery,
     domains,
     fetchImpl,
     apiKey,
