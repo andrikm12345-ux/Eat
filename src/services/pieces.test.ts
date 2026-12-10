@@ -49,9 +49,10 @@ describe('mealToDraft with pieces', () => {
     return mealToDraft(repos, v.value, at, meta);
   };
 
-  it('grams follow pieces × weight of one piece', async () => {
+  it('does not treat an estimated weight per piece as measured', async () => {
     const d = await draftOf({ grams: 100, pieces: 2, pieceGrams: 60 });
-    expect(d.items[0]).toMatchObject({ grams: 120, piece: { grams: 60 } });
+    expect(d.items[0]).toMatchObject({ grams: 100, assumed: true });
+    expect(d.items[0]).not.toHaveProperty('piece');
   });
 
   it('without pieces nothing changes', async () => {
@@ -89,16 +90,16 @@ describe('remembering a corrected piece weight', () => {
     ...at,
   });
 
-  it('the new food gets a "1 шт" serving, a repeat updates it', async () => {
+  it('a new food gets a one-piece serving and a repeat preserves the confirmed weight', async () => {
     await saveReview(draft(100, 50), { remember: new Set(['k1']) });
     let f = (await repos.foods.list()).find((x) => x.name === 'Сметанник мини');
     expect(f?.servings).toEqual([{ label: PIECE_LABEL, grams: 50 }]);
     await saveReview(draft(110, 55), { remember: new Set(['k1']) });
     f = (await repos.foods.list()).find((x) => x.name === 'Сметанник мини');
-    expect(f?.servings).toEqual([{ label: PIECE_LABEL, grams: 55 }]);
+    expect(f?.servings).toEqual([{ label: PIECE_LABEL, grams: 50 }]);
   });
 
-  it('keeps other servings and servings of a food whose item has no piece', async () => {
+  it('keeps servings and nutrients of a confirmed food when a review is saved', async () => {
     const food = await repos.foods.add({
       name: 'Сметанник мини',
       per100g: { kcal: 1, protein: 0, fat: 0, carbs: 0 },
@@ -108,15 +109,13 @@ describe('remembering a corrected piece weight', () => {
     });
     await saveReview(draft(100, 50), { remember: new Set(['k1']) });
     let f = await repos.foods.get(food.id);
-    expect(f?.servings).toEqual([
-      { label: 'порция', grams: 200 },
-      { label: PIECE_LABEL, grams: 50 },
-    ]);
+    expect(f?.servings).toEqual([{ label: 'порция', grams: 200 }]);
+    expect(f?.per100g.kcal).toBe(1);
     const noPiece = draft(100, 50);
     delete noPiece.items[0]!.piece;
     await saveReview(noPiece, { remember: new Set(['k1']) });
     f = await repos.foods.get(food.id);
-    expect(f?.servings).toHaveLength(2);
+    expect(f?.servings).toHaveLength(1);
   });
 });
 

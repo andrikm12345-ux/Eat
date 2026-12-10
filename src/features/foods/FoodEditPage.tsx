@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { foodSearchKey, repos } from '../../db/repos';
+import { scaleNutrients } from '../../domain/nutrients';
 import { ru } from '../../i18n/ru';
 import { toast, useUi } from '../../state/ui';
 import { DateField, TimeField } from '../../ui/DateTimeFields';
@@ -84,17 +85,22 @@ export default function FoodEditPage() {
         ...(entryItem && (entryItem.quantity || entryItem.grams > 0)
           ? {
               portion: {
-                kind: entryItem.quantity?.unit === 'мл' ? ('ml' as const) : ('serving' as const),
-                label: entryItem.quantity
-                  ? entryItem.quantity.count + ' ' + entryItem.quantity.unit
-                  : 'порция',
-                ...(entryItem.grams > 0 ? { grams: entryItem.grams } : {}),
-                ...(entryItem.quantity?.millilitersPerUnit
-                  ? {
-                      milliliters: entryItem.quantity.millilitersPerUnit * entryItem.quantity.count,
-                    }
+                kind: entryItem.quantity?.unit.match(/^шт\.?$/)
+                  ? ('piece' as const)
+                  : entryItem.quantity?.unit === 'мл'
+                    ? ('ml' as const)
+                    : ('serving' as const),
+                label: entryItem.quantity?.unit ?? 'порция',
+                ...(entryItem.grams > 0
+                  ? { grams: entryItem.quantity?.gramsPerUnit ?? entryItem.grams }
                   : {}),
-                nutrients: entryItem.nutrients,
+                ...(entryItem.quantity?.millilitersPerUnit
+                  ? { milliliters: entryItem.quantity.millilitersPerUnit }
+                  : {}),
+                nutrients:
+                  entryItem.quantity && entryItem.quantity.count > 0
+                    ? scaleNutrients(entryItem.nutrients, 100 / entryItem.quantity.count)
+                    : entryItem.nutrients,
               },
             }
           : {}),
@@ -187,6 +193,15 @@ export default function FoodEditPage() {
               price: d.price,
               priceGrams: d.priceGrams,
               verified: true,
+              nutritionEvidence:
+                d.name === food.name &&
+                d.brand === food.brand &&
+                d.barcode === food.barcode &&
+                d.manufacturer === food.manufacturer &&
+                JSON.stringify(d.per100g) === JSON.stringify(food.per100g) &&
+                JSON.stringify(d.portion) === JSON.stringify(food.portion)
+                  ? food.nutritionEvidence
+                  : undefined,
             });
             toast({ text: t.saved });
             navigate(-1);

@@ -118,7 +118,7 @@ export function FoodForm({
   const [servings, setServings] = useState<{ label: string; grams: number | null }[]>(
     initial.servings,
   );
-  const [grams, setGrams] = useState<number | null>(100);
+  const [grams, setGrams] = useState<number | null>(initial.portion?.grams ?? 100);
   // Counted in pieces (tablets, capsules): the amount eaten is a number of pieces.
   const [byPiece, setByPiece] = useState(!!initial.unit);
   const [pieces, setPieces] = useState<number | null>(1);
@@ -183,8 +183,11 @@ export function FoodForm({
   function switchMode(next: '100' | 'portion') {
     if (next === mode) return;
     drafts.current[mode] = n;
-    if (mass && measure !== 'ml') {
-      const multiplier = next === 'portion' ? mass / 100 : 100 / mass;
+    const portionMass =
+      mass ?? (next === 'portion' && measure === 'g' && grams && grams > 0 ? grams : undefined);
+    if (portionMass && measure !== 'ml') {
+      if (!mass) setSize(portionMass);
+      const multiplier = next === 'portion' ? portionMass / 100 : 100 / portionMass;
       setN((previous) =>
         Object.fromEntries(
           Object.entries(previous).map(([key, value]) => [

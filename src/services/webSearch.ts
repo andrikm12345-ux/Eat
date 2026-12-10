@@ -98,7 +98,7 @@ export async function searchWeb(
     if (!token) return null;
     const query = opts.raw ? description.trim() : searchQuery(description);
     // Never share search results across accounts. The production fetch is the only cached transport.
-    if (fetchImpl !== fetch) return lookup(token, query, fetchImpl);
+    if (fetchImpl !== fetch) return await lookup(token, query, fetchImpl);
     const key = token + ':' + query;
     const now = Date.now();
     const cached = searches.get(key);

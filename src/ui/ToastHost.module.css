@@ -20,8 +20,8 @@
   padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);
   min-height: 50px;
   border-radius: var(--r-pill);
-  background: linear-gradient(120deg, #2f3558, #5c4470);
-  color: #ffffff;
+  background: var(--text);
+  color: var(--bg);
   border: none;
   box-shadow: var(--shadow-2);
   font-size: var(--fs-5);
