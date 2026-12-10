@@ -64,11 +64,12 @@ export type Serving = { label: string; grams: number };
 /** Nutrition of one named unit, with only the physical quantities that are known. */
 export type NutritionEvidence = {
   name: string;
-  kind: 'retailer';
+  kind: 'retailer' | 'manufacturer';
   manufacturer?: string;
   barcode?: string;
   packageGrams?: number;
   packageMilliliters?: number;
+  packageNutrients?: Nutrients;
   retrieval?: 'direct' | 'tavily';
   basis: '100g' | '100ml';
   nutrients: Nutrients;

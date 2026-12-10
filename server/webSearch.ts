@@ -1,5 +1,11 @@
 import type { NutritionEvidence } from '../src/domain/types.js';
-import { readRetailCard, retailerDomains, retailUrl, safeWebUrl } from './retailEvidence.js';
+import {
+  manufacturerDomains,
+  readRetailCard,
+  retailerDomains,
+  retailUrl,
+  safeWebUrl,
+} from './retailEvidence.js';
 import { json, readJson } from './http.js';
 import { session } from './sharedAi.js';
 import type { Deps } from './types.js';
@@ -81,7 +87,9 @@ export async function webSearch(d: Deps, req: Request): Promise<Response> {
   if (!s.admin && !(await takeQuota(d, s.userId, dailyLimit)))
     return json({ error: 'search_daily_limit', limit: dailyLimit }, 429);
 
-  const domains = retailerDomains(query);
+  const stores = retailerDomains(query);
+  const manufacturers = manufacturerDomains(query);
+  const domains = stores.length ? [...new Set([...stores, ...manufacturers])] : [];
   const fetchImpl = d.fetchImpl ?? fetch;
   let upstream: Response;
   try {

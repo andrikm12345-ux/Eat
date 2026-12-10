@@ -1,4 +1,6 @@
 import type { NutritionEvidence, Nutrients } from '../src/domain/types.js';
+import { readLavkaNutrition } from './lavkaEvidence.js';
+import { readChudoNutrition } from './chudoEvidence.js';
 
 const STORES: Record<string, string[]> = {
   'Яндекс Еда': ['eda.yandex.ru', 'eats.yandex.ru'],
@@ -19,9 +21,14 @@ export function retailerDomains(query: string): string[] {
   return Object.entries(STORES)
     .filter(([name, hosts]) => {
       const stem = normalize(name).replace(/(ка|ок|а|р)$/, '');
-      return text.includes(stem) || hosts.some((host) => text.includes(host));
+      const lavka = name === 'Яндекс Лавка' && /(?<!\p{L})лавк[аиуеой]*(?!\p{L})/u.test(text);
+      return lavka || text.includes(stem) || hosts.some((host) => text.includes(host));
     })
     .flatMap(([, hosts]) => hosts);
+}
+
+export function manufacturerDomains(query: string): string[] {
+  return /(?<!\p{L})чудо(?!\p{L})/iu.test(query) ? ['chudo.com'] : [];
 }
 
 export function safeWebUrl(raw: string): URL | undefined {
@@ -35,6 +42,13 @@ export function safeWebUrl(raw: string): URL | undefined {
 
 export function retailUrl(raw: string) {
   const url = safeWebUrl(raw);
+  if (url?.hostname === 'chudo.com') {
+    if (!/^\/products\/[a-z0-9-]+\/[a-z0-9-]+\/?$/.test(url.pathname)) return;
+    url.pathname = url.pathname.replace(/\/?$/, '/');
+    url.search = '';
+    url.hash = '';
+    return url;
+  }
   if (
     !url ||
     !Object.values(STORES)
@@ -43,6 +57,7 @@ export function retailUrl(raw: string) {
   )
     return;
   if (url.pathname === '/') return;
+  if (url.hostname === 'lavka.yandex.ru' && !/^\/good\/[^/]+\/?$/.test(url.pathname)) return;
   if (
     url.hostname.replace(/^www\./, '') === 'vkusvill.ru' &&
     /^\/goods\/[^/]+-\d+(?:\.html)?\/?$/.test(url.pathname)
@@ -137,6 +152,9 @@ function nutritionRows(raw: string, basis: NutritionEvidence['basis']) {
 }
 
 export function parseRetailCard(html: string, url: string, now: number): NutritionEvidence[] {
+  const cardUrl = safeWebUrl(url);
+  if (!cardUrl) return [];
+  if (cardUrl.hostname === 'chudo.com') return readChudoNutrition(html, cardUrl, now);
   for (const script of html.matchAll(
     /<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
   )) {
@@ -164,6 +182,8 @@ export function parseRetailCard(html: string, url: string, now: number): Nutriti
       fetchedAt: new Date(now).toISOString(),
       retrieval: 'direct' as const,
     };
+    const lavka = readLavkaNutrition(html, cardUrl, product['@id']);
+    if (lavka) return [{ ...named, ...lavka, ...packageWeight(product.weight?.value) }];
     const facts = documentedFacts(product.additionalProperty);
     if (facts.length) {
       const weight = product.additionalProperty.find(
@@ -300,11 +320,13 @@ export async function readRetailCard(
     let html = '';
     let bytes = 0;
     try {
-      while (bytes < 384_000) {
+      const limit = url.hostname === 'lavka.yandex.ru' ? 640_000 : 384_000;
+      while (bytes < limit) {
         const chunk = await reader.read();
         if (chunk.done) break;
         bytes += chunk.value.byteLength;
-        html += decoder.decode(chunk.value, { stream: true });
+        const remaining = limit - (bytes - chunk.value.byteLength);
+        html += decoder.decode(chunk.value.subarray(0, remaining), { stream: true });
       }
     } finally {
       void reader.cancel().catch(() => undefined);

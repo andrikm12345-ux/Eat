@@ -77,6 +77,81 @@ it('uses only exact allowed hosts and rejects redirects', async () => {
     expect.objectContaining({ redirect: 'error' }),
   );
   expect(retailerDomains('сырники Яндекс Лавки')).toContain('lavka.yandex.ru');
+  expect(retailerDomains('Яндекс Еда, раздел Лавка')).toEqual(
+    expect.arrayContaining(['eda.yandex.ru', 'lavka.yandex.ru']),
+  );
+});
+
+it('matches the public Lavka product and preserves both printed bases', () => {
+  const source = 'https://lavka.yandex.ru/good/test-chocolate';
+  const product = card({ '@id': 'product-1', weight: { value: '960 г' } });
+  const state = {
+    products: {
+      regular: [
+        {
+          id: 'product-1',
+          deepLink: 'test-chocolate',
+          descriptionBlocks: [{ value: 'Тестовый производитель', attributes: ['manufacturer'] }],
+          options: {
+            ingredients: {
+              pfcSettings: { per100gTitle: 'На 100 г', perPortionTitle: 'На упаковку' },
+              pfcTraits: [
+                ['calories', '81', '777,6'],
+                ['protein', '2,9', '27,8'],
+                ['fat', '2', '19,2'],
+                ['carbohydrate', '12,9', '123,8'],
+              ].map(([id, per100g, perPortion]) => ({ id, measures: { per100g, perPortion } })),
+            },
+          },
+        },
+      ],
+    },
+  };
+  const html =
+    product + '<script id="storedehydratedstate-data">' + JSON.stringify(state) + '</script>';
+  expect(parseRetailCard(html, source, now)).toMatchObject([
+    {
+      basis: '100g',
+      packageGrams: 960,
+      nutrients: { kcal: 81, protein: 2.9, fat: 2, carbs: 12.9 },
+      packageNutrients: { kcal: 777.6, protein: 27.8, fat: 19.2, carbs: 123.8 },
+      manufacturer: 'Тестовый производитель',
+    },
+  ]);
+  expect(parseRetailCard(html, source.replace('chocolate', 'vanilla'), now)).toEqual([]);
+});
+
+it('extracts the official Chudo card only with an explicit 100 g basis', () => {
+  const source = 'https://chudo.com/products/molochnye-koktejli/test/';
+  const values = [
+    ['81', 'ккал'],
+    ['2,9', 'белки'],
+    ['2', 'жиры'],
+    ['12,9', 'углеводы'],
+  ]
+    .map(
+      ([value, label]) =>
+        '<div><p class="product-page__cpfc__item__value">' +
+        value +
+        '</p><p class="product-page__cpfc__item__label">' +
+        label +
+        '</p></div>',
+    )
+    .join('');
+  const html =
+    '<title>Купить коктейль «Чудо»</title><p>В формате упаковки 960 грамм</p>' +
+    '<p class="product-page__subtitle">На 100 грамм</p><div class="product-page__cpfc">' +
+    values +
+    '</div><footer>АО «ВБД»</footer>';
+  expect(parseRetailCard(html, source, now)).toMatchObject([
+    {
+      kind: 'manufacturer',
+      manufacturer: 'АО «ВБД»',
+      packageGrams: 960,
+      nutrients: { kcal: 81, protein: 2.9, fat: 2, carbs: 12.9 },
+    },
+  ]);
+  expect(parseRetailCard(html.replace('На 100 грамм', 'На упаковку'), source, now)).toEqual([]);
 });
 
 it('opens the canonical VkusVill product path without following a redirect', async () => {
