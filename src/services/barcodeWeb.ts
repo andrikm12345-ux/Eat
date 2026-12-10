@@ -36,6 +36,7 @@ export async function identifyBarcodeOnWeb(
     const draft = await mealToDraft(r, { ...value, items: [first] }, at, {
       entrySource: 'ai_text',
       aiRunId: runId,
+      refs: web.sources.filter((site) => site.evidence?.barcode === code),
     });
     return { ...draft, entrySource: 'barcode', barcode: code, sources: web.sources };
   } catch {

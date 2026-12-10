@@ -121,7 +121,11 @@ export function parseRetailCard(html: string, url: string, now: number): Nutriti
     const products = items.filter((i) => i?.['@type'] === 'Product' && typeof i.name === 'string');
     if (products.length !== 1) continue;
     const product = products[0];
+    const gtin =
+      product.gtin ?? product.gtin13 ?? product.gtin12 ?? product.gtin14 ?? product.gtin8;
+    const barcode = typeof gtin === 'string' && /^\d{8,14}$/.test(gtin) ? gtin : undefined;
     const named = {
+      ...(barcode ? { barcode } : {}),
       name: plain(product.name).slice(0, 180),
       kind: 'retailer' as const,
       url,

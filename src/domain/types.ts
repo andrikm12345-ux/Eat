@@ -66,6 +66,7 @@ export type NutritionEvidence = {
   name: string;
   kind: 'retailer';
   manufacturer?: string;
+  barcode?: string;
   basis: '100g' | '100ml';
   nutrients: Nutrients;
   url: string;

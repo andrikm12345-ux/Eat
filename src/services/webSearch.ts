@@ -35,7 +35,8 @@ export const searchQuery = (description: string): string =>
 /** Reference text for the AI built from search hits. */
 /** A slow model reads the whole reference before it answers: few hits, short excerpts. */
 const MAX_HITS = 3;
-const searches = new Map<string, { until: number; pending: Promise<WebContext | null> }>();
+type SearchCache = Map<string, { until: number; pending: Promise<WebContext | null> }>;
+const searchCaches = new WeakMap<typeof fetch, SearchCache>();
 const MAX_EXCERPT = 350;
 
 export function formatWebContext(all: WebHit[]): WebContext | null {
@@ -97,8 +98,12 @@ export async function searchWeb(
     const token = (await getSession(r))?.token;
     if (!token) return null;
     const query = opts.raw ? description.trim() : searchQuery(description);
-    // Never share search results across accounts. The production fetch is the only cached transport.
-    if (fetchImpl !== fetch) return await lookup(token, query, fetchImpl);
+    // Transport and session are both part of the cache boundary.
+    let searches = searchCaches.get(fetchImpl);
+    if (!searches) {
+      searches = new Map();
+      searchCaches.set(fetchImpl, searches);
+    }
     const key = token + ':' + query;
     const now = Date.now();
     const cached = searches.get(key);

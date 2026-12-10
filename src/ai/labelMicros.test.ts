@@ -64,7 +64,7 @@ describe('vitamins and minerals from a label', () => {
     for (const p of [PROMPT_LABEL, PROMPT_PHOTO]) {
       for (const k of LABEL_MICRO_KEYS) expect(p).toContain(`"${k}":null`);
       expect(p).toContain('мкг');
-      expect(p).toMatch(/"per":\s*"100g\|serving"/);
+      expect(p).toMatch(/"per":\s*"100g\|100ml\|serving"/);
       expect(p).toContain('сам на 100 г НЕ пересчитывай');
     }
   });
