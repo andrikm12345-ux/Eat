@@ -1,4 +1,4 @@
-import { hasGramNutrition } from './portions';
+import { hasGramNutrition, portionItem } from './portions';
 import type { WebSource } from './webSearch';
 import { PROMPT_MEAL } from '../ai/prompts';
 import { runAi } from '../ai/run';
@@ -6,7 +6,7 @@ import { validateMeal } from '../ai/validators';
 import type { Repos } from '../db/repos';
 import { parseMealText, resolveGrams, type ParsedItem } from '../domain/mealText';
 import { bestMatch, buildIndex } from '../domain/search';
-import type { LocalDate, LocalTime } from '../domain/types';
+import type { Food, LocalDate, LocalTime } from '../domain/types';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import { sameProduct, mealToDraft } from './aiFood';
 import {
@@ -38,6 +38,39 @@ const looksBranded = (raw: string) =>
 
 /** The part's quantity is stated (grams, volume or a count), so the catalog can answer alone. */
 const hasQuantity = (p: ParsedItem) => p.grams !== null || p.count !== null;
+
+export function catalogPortion(p: ParsedItem, foods: readonly Food[]): ReviewItem | undefined {
+  const matches = foods.filter((food) =>
+    sameProduct(p.query, food.brand ? food.name + ' ' + food.brand : food.name),
+  );
+  const food = matches.length === 1 ? matches[0] : undefined;
+  const portion = food?.portion;
+  if (!food || !portion) return;
+  const count =
+    p.milliliters !== undefined
+      ? portion.milliliters && p.milliliters / portion.milliliters
+      : (p.count ?? (p.grams === null ? 1 : undefined));
+  if (!count || !Number.isFinite(count) || count <= 0) return;
+  const snapshot = portionItem(food, portion, count);
+  return {
+    key: reviewKey(),
+    name: food.name,
+    foodId: food.id,
+    source: 'catalog',
+    grams: snapshot.grams,
+    per100g: food.per100g,
+    snapshot,
+  };
+}
+
+export function markVolumeEstimate(item: ReviewItem, part: ParsedItem): ReviewItem {
+  if (part.milliliters === undefined) return item;
+  return {
+    ...item,
+    confidence: 'low',
+    assumption: 'Масса оценена по объёму из расчёта 1 мл ≈ 1 г. Уточните вес.',
+  };
+}
 
 /**
  * Which parts to search the web for: only branded ones (a brand, a title, a shop or a cafe is
@@ -152,24 +185,32 @@ export async function analyzeMealByParts(
   at: { date: LocalDate; time: LocalTime },
 ): Promise<ReviewDraft> {
   const parts = parseMealText(text);
-  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
+  const foods = await r.foods.list();
+  const personalPortions = foods.filter((food) => food.verified && food.portion);
+  const index = buildIndex(foods.filter(hasGramNutrition));
   const mem = await loadMemory(r);
   const known: ReviewItem[] = [];
   const memory: MemoryPart[] = [];
   const done: string[] = [];
   const rest: ParsedItem[] = [];
   for (const g of groupParts(parts)) {
+    const p = g.members.length === 1 ? g.part : null;
+    const portion = p && catalogPortion(p, personalPortions);
+    if (portion) {
+      known.push(portion);
+      done.push(g.part.raw.trim());
+      continue;
+    }
     // A phrase saved before comes back as it was saved, without the AI.
     const hit = recall(mem, g.part);
     if (hit) {
-      const items = itemsFromMemory(hit, g.part);
+      const items = itemsFromMemory(hit, g.part).map((item) => markVolumeEstimate(item, g.part));
       known.push(...items);
       memory.push(partOf(g.part, items));
       done.push(g.part.raw.trim());
       continue;
     }
     // A dish with add-ons goes to the AI whole; a plain fragment may be in the catalog.
-    const p = g.members.length === 1 ? g.part : null;
     // A quantity makes the catalog enough; without one only a near-exact name does ("банан"),
     // and the usual portion of that food is taken.
     const m = p ? bestMatch(index, p.query) : null;
@@ -178,15 +219,20 @@ export async function analyzeMealByParts(
       m &&
       sameProduct(p.query, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name)
     ) {
-      known.push({
-        key: reviewKey(),
-        name: m.item.name,
-        grams: resolveGrams(p, m.item),
-        per100g: m.item.per100g,
-        foodId: m.item.id,
-        source: 'catalog',
-        confidence: hasQuantity(p) ? 'high' : 'medium',
-      });
+      known.push(
+        markVolumeEstimate(
+          {
+            key: reviewKey(),
+            name: m.item.name,
+            grams: resolveGrams(p, m.item),
+            per100g: m.item.per100g,
+            foodId: m.item.id,
+            source: 'catalog',
+            confidence: hasQuantity(p) ? 'high' : 'medium',
+          },
+          p,
+        ),
+      );
       done.push(p.raw.trim());
     } else rest.push(g.part);
   }

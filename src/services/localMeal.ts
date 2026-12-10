@@ -5,7 +5,7 @@ import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import { itemsFromMemory, loadMemory, partOf, recall, type MemoryPart } from './mealMemory';
-import { groupParts } from './mealParts';
+import { catalogPortion, groupParts, markVolumeEstimate } from './mealParts';
 import { cacheOffDraft, searchOff } from './off';
 
 /** Below this a catalog hit is a different food ("миска салата" → Caesar dressing). */
@@ -45,7 +45,9 @@ export async function analyzeMealLocally(
   opts: { fetchImpl?: typeof fetch; online?: boolean; note?: string } = {},
 ): Promise<ReviewDraft> {
   const parsed = parseMealText(text);
-  const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
+  const foods = await r.foods.list();
+  const personalPortions = foods.filter((food) => food.verified && food.portion);
+  const index = buildIndex(foods.filter(hasGramNutrition));
   const byId = new Map(index.map((ix) => [ix.item.id, ix]));
   const mem = await loadMemory(r);
   const memory: MemoryPart[] = [];
@@ -91,9 +93,14 @@ export async function analyzeMealLocally(
   // A phrase saved before comes back as it was saved; the rest goes fragment by fragment.
   const perGroup = await Promise.all(
     groupParts(parsed).map(async (g): Promise<ReviewItem[]> => {
+      const portion = g.members.length === 1 && catalogPortion(g.part, personalPortions);
+      if (portion) return [portion];
       const hit = recall(mem, g.part);
-      if (!hit) return Promise.all(g.members.map(one));
-      const items = itemsFromMemory(hit, g.part);
+      if (!hit)
+        return Promise.all(
+          g.members.map(async (part) => markVolumeEstimate(await one(part), part)),
+        );
+      const items = itemsFromMemory(hit, g.part).map((item) => markVolumeEstimate(item, g.part));
       memory.push(partOf(g.part, items));
       return items;
     }),

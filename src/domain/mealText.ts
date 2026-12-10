@@ -5,8 +5,10 @@ export type ParsedItem = {
   raw: string;
   /** Food words to search for (quantities and filler removed). */
   query: string;
-  /** Explicit weight/volume in grams (ml ≈ g). */
+  /** Weight in grams, or an estimate used by legacy gram-based catalog entries. */
   grams: number | null;
+  /** Stated or customary volume independently of the legacy mass estimate. */
+  milliliters?: number;
   /** "2 яйца", "3 шт": a count of pieces/portions. */
   count: number | null;
 };
@@ -126,35 +128,42 @@ export function numberWordsToDigits(s: string): string {
 /** Drinks measured in litres: "пиво 0,5" means half a litre, not half a piece. */
 const LIQUID =
   /(пив|молок|сок|чай|кофе|вод[аыуе]|кефир|вино|компот|кола|колу|лимонад|ряженк|морс|квас)/iu;
+const VOLUME_UNIT = /^(?:миллилитр|мл$|литр|л$|стакан|чашк)/iu;
 
 export function parsePart(source: string): ParsedItem | null {
   const raw = source;
   source = numberWordsToDigits(source);
   let grams: number | null = null;
+  let milliliters: number | undefined;
   let count: number | null = null;
   let rest = source;
   UNIT_RE.lastIndex = 0;
   for (const m of source.matchAll(UNIT_RE)) {
     const start = m.index as number;
     const end = start + m[0].length;
-    const unit = m[2];
+    const unit = m[2]?.trim() ?? '';
     // "5%" / "3,2 %" is part of the product name, not a quantity.
     if (!unit && /^\s*%/.test(source.slice(end))) continue;
     const n = Number((m[1] as string).replace(',', '.'));
     if (!Number.isFinite(n) || n <= 0) continue;
     const factor = !unit
       ? undefined
-      : /^ложк/iu.test(unit.trim())
+      : /^ложк/iu.test(unit)
         ? spoonGrams(source)
-        : FACTORS.find(([re]) => re.test(unit.trim()))?.[1];
-    if (factor !== undefined && factor !== 'count') grams = n * factor;
-    else if (!unit && !Number.isInteger(n) && LIQUID.test(source)) grams = n * 1000;
-    else count = n;
+        : FACTORS.find(([re]) => re.test(unit))?.[1];
+    if (factor !== undefined && factor !== 'count') {
+      grams = n * factor;
+      if (VOLUME_UNIT.test(unit)) milliliters = grams;
+    } else if (!unit && !Number.isInteger(n) && LIQUID.test(source)) {
+      milliliters = grams = n * 1000;
+    } else count = n;
     rest = source.slice(0, start) + ' ' + source.slice(end);
     break;
   }
   const query = clean(rest);
-  return query.length >= 2 ? { raw, query, grams, count } : null;
+  return query.length >= 2
+    ? { raw, query, grams, count, ...(milliliters === undefined ? {} : { milliliters }) }
+    : null;
 }
 
 export function parseMealText(text: string): ParsedItem[] {

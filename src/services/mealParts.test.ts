@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { repos } from '../db/repos';
+import { analyzeMealLocally } from './localMeal';
 import { parseMealText } from '../domain/mealText';
-import { groupAddOns, MAX_WEB_PARTS, partsMessage, pickWebParts, renumber } from './mealParts';
+import {
+  analyzeMealByParts,
+  groupAddOns,
+  MAX_WEB_PARTS,
+  partsMessage,
+  pickWebParts,
+  renumber,
+} from './mealParts';
 import { formatWebContext } from './webSearch';
 
 describe('meal parts', () => {
@@ -104,4 +113,38 @@ describe('meal parts', () => {
     for (const t of ['пицца с курицей из жар свежар', 'пицца папа джонс', 'суши вок ролл'])
       expect(pickWebParts(parseMealText(t)), t).toHaveLength(1);
   });
+});
+
+it.each([
+  ['локальный', analyzeMealLocally],
+  ['с ИИ', analyzeMealByParts],
+] as const)('сценарий %s берёт КБЖУ сохранённого напитка по объёму', async (_mode, analyze) => {
+  const food = await repos.foods.add({
+    name: 'Тестовый нектар',
+    source: 'user',
+    verified: true,
+    servings: [],
+    per100g: { kcal: 0, protein: 0, fat: 0, carbs: 0 },
+    portion: {
+      label: 'стакан',
+      kind: 'serving',
+      milliliters: 200,
+      nutrients: { kcal: 94, protein: 0, fat: 0, carbs: 23 },
+    },
+  });
+  const draft = await analyze(repos, 'Тестовый нектар 0,3 л', {
+    date: '2026-12-10',
+    time: '12:00',
+  });
+  expect(draft.items).toHaveLength(1);
+  expect(draft.items[0]).toMatchObject({
+    source: 'catalog',
+    foodId: food.id,
+    snapshot: {
+      grams: 0,
+      quantity: { count: 1.5, unit: 'стакан', millilitersPerUnit: 200 },
+      nutrients: { kcal: 141, carbs: 34.5 },
+    },
+  });
+  expect(draft.items[0]?.snapshot?.quantity).not.toHaveProperty('gramsPerUnit');
 });
