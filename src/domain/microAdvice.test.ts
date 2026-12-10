@@ -59,4 +59,14 @@ describe('everyday foods rich in a vitamin', () => {
     expect(richFoods(foods, 'vitC', 2)).toHaveLength(2);
     expect(richFoods(foods, 'nothing')).toEqual([]);
   });
+
+  it('keeps the richer entry when a poorer food of the same kind appears later', () => {
+    const peppers = [
+      food('Перец болгарский жёлтый', { vitC: 184 }),
+      food('Перец болгарский красный', { vitC: 128 }),
+    ];
+    expect(richFoods(peppers, 'vitC')).toEqual([
+      { name: 'Перец болгарский жёлтый', value: 184, unit: 'мг' },
+    ]);
+  });
 });
