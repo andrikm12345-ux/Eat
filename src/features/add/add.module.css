@@ -338,3 +338,18 @@
 :global(html[data-kbd='1']) .catalogBasket {
   position: static;
 }
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block: var(--sp-2);
+}
+
+.toolbar > :is(a, button) {
+  flex: 0 1 auto;
+  max-width: 100%;
+  padding-inline: var(--sp-3);
+  overflow-wrap: normal;
+}

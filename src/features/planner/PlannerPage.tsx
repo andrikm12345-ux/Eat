@@ -113,7 +113,7 @@ export default function PlannerPage() {
   }
   return (
     <Page title="План питания">
-      <Row>
+      <div className={styles.toolbar}>
         <Button
           variant={!week ? 'primary' : 'secondary'}
           aria-pressed={!week}
@@ -134,7 +134,7 @@ export default function PlannerPage() {
         <Button variant="text" onClick={() => setSection('settings')}>
           Настройки
         </Button>
-      </Row>
+      </div>
       {week ? (
         <Card title="Рацион на неделю">
           <Row>
@@ -168,7 +168,7 @@ export default function PlannerPage() {
       ) : (
         <>
           <DateField label="Дата рациона" value={date} onChange={setDate} />
-          <Row>
+          <div className={styles.toolbar}>
             <Button
               onClick={() => {
                 setError(false);
@@ -189,7 +189,7 @@ export default function PlannerPage() {
             <Button variant="text" onClick={() => setSection('shopping')}>
               Список покупок
             </Button>
-          </Row>
+          </div>
           {plan && (
             <Card title="Цель и фактическое питание">
               {plan.target ? (
@@ -240,7 +240,7 @@ export default function PlannerPage() {
                   {isMealLogged(meal, plan.consumed) ? (
                     <span>В дневнике</span>
                   ) : (
-                    <Row>
+                    <div className={styles.toolbar}>
                       <Button
                         variant="secondary"
                         onClick={() => {
@@ -262,7 +262,7 @@ export default function PlannerPage() {
                       <Button variant="text" onClick={() => void dropMeal(repos, meal)}>
                         Убрать из плана
                       </Button>
-                    </Row>
+                    </div>
                   )}
                 </div>
               ))}

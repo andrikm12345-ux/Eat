@@ -3,7 +3,7 @@ import { formatGrams, formatKcal } from '../../domain/format';
 import { normalizeSearch } from '../../domain/text';
 import type { Food, Recipe } from '../../domain/types';
 import { BottomSheet } from '../../ui/BottomSheet';
-import { Button, Row, TextField } from '../../ui/kit';
+import { Button, TextField } from '../../ui/kit';
 import styles from '../add/add.module.css';
 
 export type Choice = { food: Food } | { recipe: Recipe };
@@ -60,7 +60,7 @@ export function PlannerFoodPicker({
           setSelected(undefined);
         }}
       />
-      <Row>
+      <div className={styles.toolbar}>
         {groups.map((label) => (
           <Button
             key={label}
@@ -76,7 +76,7 @@ export function PlannerFoodPicker({
             {label}
           </Button>
         ))}
-      </Row>
+      </div>
       {group !== 'Рецепты' && (
         <label>
           Категория

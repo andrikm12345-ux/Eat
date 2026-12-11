@@ -293,7 +293,7 @@ export default function FoodsPage() {
                 </div>
                 <details>
                   <summary aria-label={`Действия: ${f.name}`}>Действия</summary>
-                  <Row>
+                  <div className={styles.toolbar}>
                     <Button
                       variant="text"
                       aria-pressed={!!f.favorite}
@@ -312,7 +312,7 @@ export default function FoodsPage() {
                     >
                       {ru.common.delete}
                     </Button>
-                  </Row>
+                  </div>
                 </details>
               </li>
             );
