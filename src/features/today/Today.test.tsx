@@ -151,7 +151,9 @@ describe('Today', () => {
     await within(flow).findByText('08:10');
     flow.scrollTop = 100;
     await user.click(screen.getByRole('button', { name: ru.today.prevDay }));
-    await screen.findByText('09:25');
+    await waitFor(() =>
+      expect(within(screen.getByTestId('day-flow')).getByText('09:25')).toBeVisible(),
+    );
     const nextFlow = screen.getByTestId('day-flow');
     expect(nextFlow).not.toBe(flow);
     expect(nextFlow.scrollTop).toBe(0);
