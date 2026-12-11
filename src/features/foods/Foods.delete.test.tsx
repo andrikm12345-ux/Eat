@@ -16,6 +16,7 @@ describe('foods list: delete', () => {
     });
     const user = userEvent.setup();
     await renderApp('/foods');
+    await user.click(await screen.findByLabelText('Действия: Сухарики'));
     await user.click(await screen.findByRole('button', { name: `${ru.common.delete}: Сухарики` }));
     await waitFor(() => expect(screen.queryByText(/Сухарики/)).toBeNull());
     expect((await repos.foods.list()).some((x) => x.id === f.id)).toBe(false);

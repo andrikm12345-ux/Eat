@@ -74,6 +74,7 @@ export async function planMeal(
   time: string,
   choice: { food: Food } | { recipe: Recipe },
   amount: number,
+  replacing?: PlannedMeal,
 ) {
   if (!Number.isFinite(amount) || amount <= 0) throw new RangeError('Invalid planned amount');
   let item: EntryItem;
@@ -98,9 +99,19 @@ export async function planMeal(
       return food && yieldG > 0 ? [purchase(food, (amount * i.grams) / yieldG)] : [];
     });
   }
-  const meal: PlannedMeal = { id: newId(), date, time, item, ingredients };
-  await r.settings.set(keyOf(meal.id), meal);
-  return meal;
+  const meal: PlannedMeal = { id: replacing?.id ?? newId(), date, time, item, ingredients };
+  if (!replacing) {
+    await r.settings.set(keyOf(meal.id), meal);
+    return meal;
+  }
+  return r.db.transaction('rw', r.db.settings, r.db.entries, async () => {
+    const current = await r.settings.get<PlannedMeal | null>(keyOf(replacing.id), null);
+    if (!current || (await r.entries.get(entryId(current)))) {
+      throw new Error('Planned meal is no longer editable');
+    }
+    await r.settings.set(keyOf(meal.id), meal);
+    return meal;
+  });
 }
 
 export async function readPlan(r: Repos, date: string) {
@@ -235,3 +246,104 @@ export const isMealLogged = (meal: PlannedMeal, logged: Set<string>) => logged.h
 export const dropMeal = (r: Repos, meal: PlannedMeal) => r.settings.set(keyOf(meal.id), null);
 export const macroSummary = (n: Nutrients, format: (v: number) => string) =>
   `Б ${format(n.protein)} · Ж ${format(n.fat)} · У ${format(n.carbs)}`;
+
+export type PlannerSuggestion = {
+  time: string;
+  choice: { food: Food } | { recipe: Recipe };
+  amount: number;
+  kcal: number;
+};
+
+export function suggestMeals(
+  plan: Pick<Awaited<ReturnType<typeof readPlan>>, 'remaining' | 'toEat' | 'meals'>,
+  foods: Food[],
+  recipes: Recipe[],
+  excluded: string[],
+  after = '',
+): PlannerSuggestion[] {
+  const available = (plan.remaining?.kcal ?? 0) - plan.toEat.kcal;
+  if (available <= 0) return [];
+  const slots = ['08:00', '13:00', '19:00'].filter(
+    (time) =>
+      time > after && !plan.meals.some((m) => Math.abs(minutes(m.time) - minutes(time)) < 120),
+  );
+  const names = new Map(foods.map((food) => [food.id, food.name]));
+  const candidates = [
+    ...recipes.map((recipe) => ({
+      choice: { recipe },
+      name: recipe.name,
+      nutrients: recipe.per100g,
+      kcal: recipe.per100g.kcal ?? 0,
+      size: 100,
+      description: [
+        recipe.name,
+        ...recipe.ingredients.map(({ foodId }) => names.get(foodId) ?? ''),
+      ].join(' '),
+    })),
+    ...foods
+      .filter((f) => f.source !== 'base')
+      .map((food) => ({
+        choice: { food },
+        name: food.name,
+        nutrients: food.portion?.nutrients ?? food.per100g,
+        kcal: (food.portion?.nutrients ?? food.per100g).kcal ?? 0,
+        size: food.portion ? 1 : 100,
+        description: [food.name, food.category, food.brand].join(' '),
+      })),
+  ].filter(
+    (c) => c.kcal > 0 && !excluded.some((term) => c.description.toLowerCase().includes(term)),
+  );
+  const kcalPerMeal = available / slots.length;
+  const macros = ['protein', 'fat', 'carbs'] as const;
+  const score = ({ nutrients, kcal, choice }: (typeof candidates)[number]) =>
+    macros.reduce(
+      (total, key) => {
+        const remaining = Math.max(0, (plan.remaining?.[key] ?? 0) - (plan.toEat[key] ?? 0));
+        const expected = remaining / slots.length;
+        const provided = nutrients[key];
+        return (
+          total +
+          (provided === undefined
+            ? 1
+            : Math.abs((provided * kcalPerMeal) / kcal - expected) / Math.max(10, expected))
+        );
+      },
+      'recipe' in choice ? 0 : 0.35,
+    );
+  candidates.sort((a, b) => score(a) - score(b));
+  return slots.flatMap((time) => {
+    const next = candidates
+      .filter((c) => !plan.meals.some((meal) => meal.item.name === c.name))
+      .find((c) => {
+        const ratio = kcalPerMeal / c.kcal;
+        return c.size === 1 ? ratio >= 0.25 && ratio <= 3 : ratio >= 0.5 && ratio <= 6;
+      });
+    if (!next) return [];
+    candidates.splice(candidates.indexOf(next), 1);
+    const amount = Math.round((kcalPerMeal / next.kcal) * next.size * 10) / 10;
+    return [{ time, choice: next.choice, amount, kcal: (next.kcal * amount) / next.size }];
+  });
+}
+
+function minutes(time: string) {
+  const [hours = 0, rest = 0] = time.split(':').map(Number);
+  return hours * 60 + rest;
+}
+
+export async function saveSuggestedMeals(r: Repos, date: string, suggestions: PlannerSuggestion[]) {
+  return r.db.transaction('rw', r.db.settings, r.db.foods, async () => {
+    const records = await r.db.settings.where('key').startsWith(prefix).toArray();
+    const existing = records.flatMap((record) =>
+      !record.deletedAt && record.value ? [record.value as PlannedMeal] : [],
+    );
+    for (const { time, choice, amount } of suggestions) {
+      if (
+        !existing.some(
+          (meal) => meal.date === date && Math.abs(minutes(meal.time) - minutes(time)) < 120,
+        )
+      ) {
+        await planMeal(r, date, time, choice, amount);
+      }
+    }
+  });
+}

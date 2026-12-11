@@ -12,6 +12,8 @@ import {
   planMeal,
   readPlan,
   removeFamilyMember,
+  saveSuggestedMeals,
+  suggestMeals,
 } from './planner';
 
 it('counts eaten food once, separates planned and actual amounts and ignores deleted plans', async () => {
@@ -79,4 +81,29 @@ it('keeps family members added independently on two devices and respects removal
   } finally {
     await other.db.delete();
   }
+});
+
+it('suggests available meals around diary totals and saves a suggestion once', async () => {
+  await seedOnboarded();
+  const date = '2026-12-12';
+  const food = await repos.foods.add({
+    name: 'Домашний хачапури',
+    source: 'user',
+    verified: true,
+    servings: [],
+    per100g: { kcal: 300, protein: 12, fat: 8, carbs: 45 },
+  });
+  const plan = await readPlan(repos, date);
+  expect(suggestMeals(plan, [food], [], ['хачапури'])).toEqual([]);
+  const choices = suggestMeals(plan, [food], [], [], '12:00');
+  expect(choices).toHaveLength(1);
+  expect(choices[0]?.time).toBe('13:00');
+  await Promise.all([
+    saveSuggestedMeals(repos, date, choices),
+    saveSuggestedMeals(repos, date, choices),
+  ]);
+  const saved = await readPlan(repos, date);
+  expect(saved.meals).toHaveLength(1);
+  expect(saved.actual.kcal).toBe(0);
+  expect(saved.planned.kcal).toBeCloseTo(1100, 0);
 });

@@ -179,11 +179,15 @@ export function partsMessage(
  * With nothing parsed, the whole text goes to the AI as before. Throws when the AI fails
  * (the caller falls back to the local analysis).
  */
+export type MealStage = 'catalog' | 'sources' | 'nutrients' | 'result';
+
 export async function analyzeMealByParts(
   r: Repos,
   text: string,
   at: { date: LocalDate; time: LocalTime },
+  progress?: (stage: MealStage) => void,
 ): Promise<ReviewDraft> {
+  progress?.('catalog');
   const parts = parseMealText(text);
   const foods = await r.foods.list();
   const personalPortions = foods.filter((food) => food.verified && food.portion);
@@ -239,6 +243,7 @@ export async function analyzeMealByParts(
 
   // Everything is remembered or in the catalog: no AI and no web needed.
   if (parts.length > 0 && rest.length === 0) {
+    progress?.('result');
     return {
       items: known,
       entrySource: 'text',
@@ -255,6 +260,7 @@ export async function analyzeMealByParts(
     ? rest
     : [{ raw: text.trim(), query: text.trim(), grams: null, count: null }];
   const toSearch = pickWebParts(todo);
+  if (toSearch.length) progress?.('sources');
   const found = await Promise.all(toSearch.map((p) => searchWeb(r, p.query)));
   const refs = new Map<string, string>();
   const sources: WebSource[] = [];
@@ -265,6 +271,7 @@ export async function analyzeMealByParts(
     sources.push(...web.sources);
   });
 
+  progress?.('nutrients');
   const { value, runId } = await runAi(r, {
     kind: 'text',
     vision: false,
@@ -278,6 +285,7 @@ export async function analyzeMealByParts(
     validate: validateMeal,
     jobId: jobIdFor(text),
   });
+  progress?.('result');
   const aiDraft = await mealToDraft(r, value, at, {
     entrySource: 'ai_text',
     aiRunId: runId,

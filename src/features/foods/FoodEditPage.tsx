@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useNavigate, useParams, useSearchParams } from 'react-router';
-import { foodSearchKey, repos } from '../../db/repos';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { repos } from '../../db/repos';
+import { findFoodDuplicate, foodIdentity } from '../../domain/foodDuplicates';
+import type { Food } from '../../domain/types';
 import { scaleNutrients } from '../../domain/nutrients';
 import { ru } from '../../i18n/ru';
 import { toast, useUi } from '../../state/ui';
@@ -37,18 +39,16 @@ export default function FoodEditPage() {
   const [time, setTime] = useState(target.time);
   const [mealLabel, setMealLabel] = useState('');
   const confirmedDuplicate = useRef('');
-  const [duplicate, setDuplicate] = useState(false);
+  const [duplicate, setDuplicate] = useState<Food | undefined>();
   async function acceptNew(draft: FoodDraft) {
-    const key = foodSearchKey(draft.name, draft.brand);
-    const signature = [key, draft.barcode, draft.portion?.label].join('|');
-    const same = (await repos.foods.list()).find(
-      (f) =>
-        f.source !== 'base' &&
-        ((draft.barcode && f.barcode === draft.barcode) || f.searchKey === key),
+    const signature = [foodIdentity(draft), draft.barcode].join('|');
+    const same = findFoodDuplicate(
+      draft,
+      (await repos.foods.list()).filter((f) => f.source !== 'base'),
     );
     if (same && confirmedDuplicate.current !== signature) {
       confirmedDuplicate.current = signature;
-      setDuplicate(true);
+      setDuplicate(same);
       return false;
     }
     return true;
@@ -119,7 +119,8 @@ export default function FoodEditPage() {
       )}
       {duplicate && (
         <p role="status">
-          Похожий продукт уже есть в каталоге. Нажмите ещё раз, чтобы создать отдельную карточку.
+          В каталоге уже есть <Link to={`/foods/${duplicate.id}/edit`}>{duplicate.name}</Link>.
+          Повторное нажатие сохранит отдельную карточку.
         </p>
       )}
       <FoodForm
