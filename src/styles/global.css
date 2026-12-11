@@ -274,15 +274,15 @@ html[data-kbd='1'] {
 
 [data-sky] {
   --sky-mix: #ffffff;
-  --sky-strength: 30%;
+  --sky-strength: var(--sky-day-mix, 30%);
   --hero-text: #41271d;
-  --hero-muted: #573b2d;
+  --hero-muted: #4d3025;
   --hero-line: rgb(80 38 25 / 0.22);
-  --hero-protein: #185448;
-  --hero-fat: #62440a;
-  --hero-carbs: #294b8d;
-  --hero-status: #813321;
-  --hero-over: #7d3618;
+  --hero-protein: #144638;
+  --hero-fat: #533905;
+  --hero-carbs: #213c72;
+  --hero-status: #6d2918;
+  --hero-over: #6e2c14;
   --hero-chip: rgb(255 255 255 / 0.48);
   --sky-a: color-mix(in srgb, var(--sky-top), var(--sky-mix) var(--sky-strength));
   --sky-b: color-mix(in srgb, var(--sky-mid), var(--sky-mix) var(--sky-strength));

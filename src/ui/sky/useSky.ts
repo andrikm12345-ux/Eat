@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { seasonOf, skyAt } from '../../features/today/scene';
+import { lightness, seasonOf, skyAt } from '../../features/today/scene';
 import { useEffect, useState } from 'react';
 
 /** The clock, refreshed every minute: the "now" mark follows it. */
@@ -24,6 +24,8 @@ export function useSky() {
     '--sky-top': sky.top,
     '--sky-mid': sky.mid,
     '--sky-bottom': sky.bottom,
+    // Keep the darker edge of sunrise readable while the midday palette stays saturated.
+    '--sky-day-mix': `${Math.max(30, Math.min(50, 85 - 80 * lightness(sky.top)))}%`,
   } as CSSProperties;
   return {
     sky,
