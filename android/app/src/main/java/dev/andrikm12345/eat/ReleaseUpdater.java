@@ -2,6 +2,8 @@ package dev.andrikm12345.eat;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -19,7 +21,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 final class ReleaseUpdater {
     private static final String DOWNLOADS = "https://raw.githubusercontent.com/andrikm12345-ux/Eat/";
-    private static final String MANIFEST = DOWNLOADS + "android-releases/latest.json";
+    private static final String MANIFEST = DOWNLOADS + "android-releases/latest-caloriq.json";
     private static final int MAX_APK_BYTES = 50 * 1024 * 1024;
 
     static final class Release {
@@ -70,7 +72,7 @@ final class ReleaseUpdater {
         String digest = manifest.getString("sha256");
         if (!commit.matches("[a-f0-9]{40}") || !digest.matches("[a-f0-9]{64}"))
             throw new IOException("Invalid release manifest");
-        return new Release(code, version, DOWNLOADS + commit + "/Eat.apk", digest);
+        return new Release(code, version, DOWNLOADS + commit + "/CaloriQ.apk", digest);
     }
 
     static void download(Context context, Release release) throws Exception {
@@ -86,14 +88,28 @@ final class ReleaseUpdater {
             StringBuilder digest = new StringBuilder();
             for (byte value : checksum.digest()) digest.append(String.format(Locale.ROOT, "%02x", value & 0xff));
             if (!release.digest.contentEquals(digest)) throw new IOException("Invalid checksum");
-            PackageInfo apk = context.getPackageManager().getPackageArchiveInfo(partial.getPath(), 0);
+            PackageManager packages = context.getPackageManager();
+            PackageInfo apk = packages.getPackageArchiveInfo(
+                    partial.getPath(), PackageManager.GET_SIGNING_CERTIFICATES);
             if (apk == null || !context.getPackageName().equals(apk.packageName)
                     || apk.getLongVersionCode() != release.code) throw new IOException("Invalid package");
+
+            PackageInfo installed = packages.getPackageInfo(
+                    context.getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+            if (!sameSigner(installed, apk)) throw new IOException("Invalid signing certificate");
             if (!partial.renameTo(destination)) throw new IOException("Could not store update");
         } finally {
             connection.disconnect();
             partial.delete();
         }
+    }
+
+    private static boolean sameSigner(PackageInfo installed, PackageInfo update) {
+        if (installed.signingInfo == null || update.signingInfo == null) return false;
+        Signature[] installedSigners = installed.signingInfo.getApkContentsSigners();
+        Signature[] updateSigners = update.signingInfo.getApkContentsSigners();
+        return installedSigners.length == 1 && updateSigners.length == 1
+                && installedSigners[0].equals(updateSigners[0]);
     }
 
     private static void copy(InputStream input, java.io.OutputStream output, int maxBytes) throws IOException {

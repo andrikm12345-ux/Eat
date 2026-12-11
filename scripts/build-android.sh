@@ -22,6 +22,16 @@ platform="$sdk/platforms/android-35/android.jar"
 : "${EAT_ANDROID_KEYSTORE:?Set EAT_ANDROID_KEYSTORE to the release keystore.}"
 : "${EAT_ANDROID_PASSWORD_FILE:?Set EAT_ANDROID_PASSWORD_FILE to its private password file.}"
 
+expected_cert=$(cat android/release-certificate.sha256)
+actual_cert=$(
+  keytool -exportcert -keystore "$EAT_ANDROID_KEYSTORE" -alias eat-release \
+    -storepass:file "$EAT_ANDROID_PASSWORD_FILE" | sha256sum | cut -d' ' -f1
+)
+if [[ "$actual_cert" != "$expected_cert" ]]; then
+  echo 'Сертификат ключа не совпадает с сертификатом канала CaloriQ.' >&2
+  exit 1
+fi
+
 for path in "$tools/aapt2" "$tools/d8" "$tools/zipalign" "$tools/apksigner" "$platform"; do
   if [[ ! -f "$path" ]]; then
     echo 'Install Android SDK packages platforms;android-35 and build-tools;35.0.0.' >&2
@@ -52,6 +62,10 @@ zip -q -j "$build/resources.apk" "$build/dex/classes.dex"
 "$tools/zipalign" -f 4 "$build/resources.apk" "$build/aligned.apk"
 "$tools/apksigner" sign --ks "$EAT_ANDROID_KEYSTORE" --ks-key-alias eat-release \
   --ks-pass "file:$EAT_ANDROID_PASSWORD_FILE" --out "$build/Eat.apk" "$build/aligned.apk"
-"$tools/apksigner" verify "$build/Eat.apk"
+"$tools/apksigner" verify --print-certs "$build/Eat.apk" > "$build/signature.txt"
+if ! grep -Fxq "Signer #1 certificate SHA-256 digest: $expected_cert" "$build/signature.txt"; then
+  echo 'Не удалось подтвердить сертификат готового APK.' >&2
+  exit 1
+fi
 install -m 644 "$build/Eat.apk" "$output"
 sha256sum "$output"
