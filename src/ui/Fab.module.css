@@ -1,7 +1,7 @@
 /* The round "+" floating in the middle of the screen, just above the bottom bar. */
 .fab {
-  width: 52px;
-  height: 52px;
+  width: var(--fab-size);
+  height: var(--fab-size);
   border: none;
   border-radius: 50%;
   display: grid;

@@ -1,7 +1,17 @@
 .main {
   min-height: 100%;
-  /* Room for the bottom bar and the round "+" floating above it, with some air. */
-  padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 96px);
+  min-width: 0;
+  --chrome-bottom: var(--safe-bottom);
+  padding-bottom: calc(var(--chrome-bottom) + var(--keyboard-inset, 0px));
+}
+.main[data-has-nav] {
+  --chrome-bottom: calc(var(--nav-height) + var(--safe-bottom));
+}
+.main[data-has-fab] {
+  --chrome-bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--fab-clearance));
+}
+:global(html[data-kbd='1']) .main {
+  --chrome-bottom: 0px;
 }
 
 .loading {

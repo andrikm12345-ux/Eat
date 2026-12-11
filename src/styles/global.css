@@ -227,8 +227,7 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
-/* The phone keyboard covers the home-indicator area: drop that padding so the tab bar sits
-   right on the keyboard without an empty strip. The bar and the "+" stay where they are. */
+/* The keyboard occupies the home-indicator area. */
 html[data-kbd='1'] {
   --safe-bottom: 0px;
 }
@@ -241,4 +240,61 @@ html[data-kbd='1'] {
 .android-app :is(input, textarea, [contenteditable='true']) {
   -webkit-user-select: text;
   user-select: text;
+}
+
+@property --sky-top {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b7d9ed;
+}
+@property --sky-mid {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #e3edf3;
+}
+@property --sky-bottom {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #f3eadf;
+}
+
+[data-sky] {
+  --sky-mix: #ffffff;
+  --sky-strength: 30%;
+  --hero-text: #172821;
+  --hero-muted: #344843;
+  --hero-line: rgb(23 40 33 / 0.24);
+  --hero-protein: #185448;
+  --hero-fat: #62440a;
+  --hero-carbs: #294b8d;
+  --hero-status: #174a39;
+  --hero-over: #7d3618;
+  --hero-chip: rgb(255 255 255 / 0.48);
+  --sky-a: color-mix(in srgb, var(--sky-top), var(--sky-mix) var(--sky-strength));
+  --sky-b: color-mix(in srgb, var(--sky-mid), var(--sky-mix) var(--sky-strength));
+  --sky-c: color-mix(in srgb, var(--sky-bottom), var(--sky-mix) var(--sky-strength));
+  --sky-gradient: linear-gradient(155deg, var(--sky-a), var(--sky-b) 56%, var(--sky-c));
+  --sky-gradient-nav: linear-gradient(110deg, var(--sky-a), var(--sky-b) 56%, var(--sky-c));
+  transition:
+    --sky-top 900ms linear,
+    --sky-mid 900ms linear,
+    --sky-bottom 900ms linear;
+}
+[data-sky='dark'] {
+  --sky-mix: #14172a;
+  --sky-strength: 60%;
+  --hero-text: #ffffff;
+  --hero-muted: #e5e8f0;
+  --hero-line: rgb(255 255 255 / 0.26);
+  --hero-protein: #a6ead7;
+  --hero-fat: #f4d68a;
+  --hero-carbs: #c4d8ff;
+  --hero-status: #f7daa0;
+  --hero-over: #ffc0a2;
+  --hero-chip: rgb(255 255 255 / 0.17);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sky] {
+    transition: none;
+  }
 }

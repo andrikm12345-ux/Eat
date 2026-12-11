@@ -31,6 +31,7 @@ import { Fab } from './Fab';
 import { useGoBack } from './useGoBack';
 import { useSwipeBack } from './useSwipeBack';
 import styles from './AppShell.module.css';
+import { useSky, useTopColor } from './sky/useSky';
 
 /** Manifest shortcut actions (`/?action=…`) that open the add sheet. */
 /** The floating "+" lives on every main tab except "Ещё"; form screens keep their own buttons clear. */
@@ -62,6 +63,8 @@ function StuckNotice() {
 export const STUCK_AFTER_MS = 6000;
 
 export function AppShell() {
+  const { sky } = useSky();
+  useTopColor(sky.top);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -139,7 +142,7 @@ export function AppShell() {
     <>
       <div className={styles.scrim} aria-hidden="true" />
       {import.meta.env.MODE !== 'android' && <UpdateBanner />}
-      <main className={styles.main}>
+      <main className={styles.main} data-has-nav data-has-fab={ADD_TABS.has(pathname) || undefined}>
         {!MAIN_TABS.has(pathname) && <BackBar />}
         <Suspense
           fallback={

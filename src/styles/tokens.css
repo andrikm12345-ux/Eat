@@ -80,14 +80,14 @@
   --on-kind: #ffffff;
 
   /* ---- coloured cards: one soft tone per theme ---- */
-  --tone-food: var(--surface);
-  --tone-weight: var(--surface);
-  --tone-water: var(--surface);
-  --tone-activity: var(--surface);
+  --tone-food: linear-gradient(140deg, var(--surface), #fff2de);
+  --tone-weight: linear-gradient(140deg, var(--surface), #e4f3dd);
+  --tone-water: linear-gradient(140deg, var(--surface), #e1f1fa);
+  --tone-activity: linear-gradient(140deg, var(--surface), #eee6f8);
   --tone-sun: var(--surface);
   --tone-rose: var(--surface);
   --tone-sand: var(--surface);
-  --tone-mint: var(--surface);
+  --tone-mint: linear-gradient(140deg, var(--surface), #ddf1e7);
   --tone-sky: var(--surface);
   --card-plain: var(--surface);
   --tone-edge: var(--border);
@@ -107,7 +107,7 @@
   /* ---- shadows: two soft steps ---- */
   --shadow-1: 0 1px 2px rgb(20 40 30 / 0.05), 0 4px 14px rgb(20 40 30 / 0.05);
   --shadow-2: 0 10px 30px rgb(20 40 30 / 0.16), 0 2px 6px rgb(20 40 30 / 0.08);
-  --shadow-card: none;
+  --shadow-card: var(--shadow-1);
   --shadow: var(--shadow-2);
 
   /* ---- type ---- */
@@ -137,6 +137,10 @@
   --sp-10: 40px;
   --sp-12: 48px;
   --gutter: var(--sp-4);
+  --backbar-height: calc(var(--tap) + 14px);
+  --page-gutter: clamp(12px, 4vw, 16px);
+  --fab-size: 52px;
+  --fab-clearance: calc(var(--fab-size) + 10px);
 
   /* ---- radius ---- */
   --r-field: 12px; /* fields, buttons, chips */
@@ -222,14 +226,14 @@
     --kind-deepen: 0%;
     --on-kind: #0b1a17;
 
-    --tone-food: var(--surface);
-    --tone-weight: var(--surface);
-    --tone-water: var(--surface);
-    --tone-activity: var(--surface);
+    --tone-food: linear-gradient(140deg, var(--surface), #312922);
+    --tone-weight: linear-gradient(140deg, var(--surface), #243528);
+    --tone-water: linear-gradient(140deg, var(--surface), #213340);
+    --tone-activity: linear-gradient(140deg, var(--surface), #302941);
     --tone-sun: var(--surface);
     --tone-rose: var(--surface);
     --tone-sand: var(--surface);
-    --tone-mint: var(--surface);
+    --tone-mint: linear-gradient(140deg, var(--surface), #213831);
     --tone-sky: var(--surface);
     --card-plain: var(--surface);
     --btn-soft: var(--surface-2);

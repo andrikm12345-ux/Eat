@@ -1,11 +1,14 @@
 .sky {
   position: relative;
-  margin: calc(-16px - var(--safe-top)) calc(-16px - var(--safe-right)) var(--sp-4)
-    calc(-16px - var(--safe-left));
-  padding: calc(var(--sp-5) + var(--safe-top)) calc(var(--sp-4) + var(--safe-right)) var(--sp-5)
-    calc(var(--sp-4) + var(--safe-left));
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  margin: calc(-1 * (var(--page-gutter) + var(--safe-top)))
+    calc(-1 * (var(--page-gutter) + var(--safe-right))) var(--sp-4)
+    calc(-1 * (var(--page-gutter) + var(--safe-left)));
+  padding: calc(var(--sp-5) + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right))
+    var(--sp-5) calc(var(--page-gutter) + var(--safe-left));
+  border-radius: 0 0 24px 24px;
+  background: var(--sky-gradient);
+  box-shadow: var(--shadow-1);
+  color: var(--hero-text);
 }
 
 :global(:root) {

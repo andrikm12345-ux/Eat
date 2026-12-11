@@ -1,6 +1,6 @@
 .backdrop {
   position: fixed;
-  inset: 0;
+  inset: 0 0 var(--keyboard-inset, 0px);
   z-index: 40;
   background: var(--scrim);
   /* No backdrop-filter: on iOS WebKit a removed blurred layer can leave a dark rectangle behind. */
@@ -13,7 +13,9 @@
 .sheet {
   width: 100%;
   max-width: 560px;
-  max-height: 90dvh;
+  max-height: min(90dvh, calc(100dvh - var(--keyboard-inset, 0px) - var(--safe-top)));
+  overscroll-behavior: contain;
+  scroll-padding-block: 80px var(--sp-4);
   overflow-y: auto;
   background: var(--bg);
   border-radius: var(--r-sheet) var(--r-sheet) 0 0;

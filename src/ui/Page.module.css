@@ -1,6 +1,8 @@
 .page {
-  padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) 24px
-    calc(16px + var(--safe-left));
+  padding: calc(var(--page-gutter) + var(--safe-top)) calc(var(--page-gutter) + var(--safe-right))
+    var(--sp-5) calc(var(--page-gutter) + var(--safe-left));
+  min-width: 0;
+  overflow-wrap: anywhere;
   max-width: 640px;
   margin: 0 auto;
 }

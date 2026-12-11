@@ -1,48 +1,56 @@
-/** Fields that bring up the on-screen keyboard (not checkboxes, sliders, buttons, files). */
 const TEXTUAL =
-  'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]):not([type=file]):not([type=color]), textarea, [contenteditable=""], [contenteditable="true"]';
+  'input:not([readonly]):is(:not([type]), [type=text], [type=search], [type=email], [type=password], [type=tel], [type=url], [type=number]), textarea:not([readonly]), [contenteditable=""], [contenteditable="true"]';
 
-const isTextual = (el: Element | null): boolean => !!el && el.matches(TEXTUAL);
-
-/**
- * Marks the page (`<html data-kbd="1">`) while a text field has the focus, i.e. the phone
- * keyboard is open. The styles then drop the bottom safe-area padding, so the tab bar sits
- * right on the keyboard with no empty strip. Nothing is hidden.
- *
- * The mark always follows the element that really has the focus (not the focus events), and
- * is re-checked on resume and once a second, so it can never stay behind when a field
- * disappears while focused (the tab bar would then sit on the home indicator).
- * Returns a stop function.
- */
 export function startKeyboardWatcher(root: HTMLElement = document.documentElement): () => void {
+  const viewport = window.visualViewport;
+  let width = window.innerWidth;
+  let restingHeight = window.innerHeight;
   const sync = () => {
-    if (isTextual(document.activeElement)) root.dataset.kbd = '1';
-    else delete root.dataset.kbd;
+    const layoutHeight = window.innerHeight;
+    if (Math.abs(width - window.innerWidth) > 50) {
+      width = window.innerWidth;
+      restingHeight = layoutHeight;
+    }
+    restingHeight = Math.max(restingHeight, layoutHeight);
+    const height = viewport?.height ?? layoutHeight;
+    const editable = document.activeElement?.matches(TEXTUAL);
+    // Soft keyboards resize the visual viewport or, in some WebViews, the layout viewport.
+    const open =
+      editable &&
+      Math.abs((viewport?.scale ?? 1) - 1) < 0.05 &&
+      restingHeight - height > Math.max(110, restingHeight * 0.16);
+    if (open) {
+      root.dataset.kbd = '1';
+      const bottom = height + (viewport?.offsetTop ?? 0);
+      root.style.setProperty('--keyboard-inset', `${Math.max(0, layoutHeight - bottom)}px`);
+    } else {
+      delete root.dataset.kbd;
+      root.style.removeProperty('--keyboard-inset');
+    }
   };
   let timer = 0;
-  // Moving from one field to the next passes through "no focus": look again a moment later.
-  const soon = () => {
+  const afterFocus = () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(sync, 150);
-  };
-  const resume = () => {
-    if (document.visibilityState === 'visible') sync();
+    timer = window.setTimeout(sync, 100);
   };
   document.addEventListener('focusin', sync);
-  document.addEventListener('focusout', soon);
-  document.addEventListener('visibilitychange', resume);
+  document.addEventListener('focusout', afterFocus);
+  document.addEventListener('visibilitychange', sync);
   window.addEventListener('pageshow', sync);
-  window.addEventListener('resize', soon);
-  const poll = window.setInterval(sync, 1000);
+  window.addEventListener('resize', sync);
+  viewport?.addEventListener('resize', sync);
+  viewport?.addEventListener('scroll', sync);
   sync();
   return () => {
     window.clearTimeout(timer);
-    window.clearInterval(poll);
     document.removeEventListener('focusin', sync);
-    document.removeEventListener('focusout', soon);
-    document.removeEventListener('visibilitychange', resume);
+    document.removeEventListener('focusout', afterFocus);
+    document.removeEventListener('visibilitychange', sync);
     window.removeEventListener('pageshow', sync);
-    window.removeEventListener('resize', soon);
+    window.removeEventListener('resize', sync);
+    viewport?.removeEventListener('resize', sync);
+    viewport?.removeEventListener('scroll', sync);
     delete root.dataset.kbd;
+    root.style.removeProperty('--keyboard-inset');
   };
 }

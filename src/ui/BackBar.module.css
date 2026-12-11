@@ -5,11 +5,12 @@
   z-index: 15;
   overflow: hidden;
   isolation: isolate;
-  padding: calc(6px + var(--safe-top)) calc(10px + var(--safe-right)) 20px
+  padding: calc(5px + var(--safe-top)) calc(10px + var(--safe-right)) 9px
     calc(10px + var(--safe-left));
   border-radius: 0 0 24px 24px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--sky-gradient);
+  color: var(--hero-text);
+  box-shadow: var(--shadow-1);
   transition: background 1s linear;
   /* The page below already pads for the safe area; don't count it twice. */
   margin-bottom: calc(-1 * var(--safe-top));
@@ -41,8 +42,8 @@
   flex: none;
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: var(--tap);
+  height: var(--tap);
   padding: 0;
   border: none;
   border-radius: 50%;
@@ -67,7 +68,7 @@
 }
 .spacer {
   flex: none;
-  width: 42px;
+  width: var(--tap);
 }
 .bar :global(svg) {
   max-width: none;
