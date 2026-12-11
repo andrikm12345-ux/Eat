@@ -128,7 +128,7 @@ describe('UI', () => {
     vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
     const user = userEvent.setup();
     await renderApp('/more/reminders');
-    await user.click(await screen.findByRole('button', { name: ru.reminders.download }));
+    await user.click(await screen.findByRole('button', { name: ru.reminders.saveCalendar }));
     await waitFor(() => expect(create).toHaveBeenCalled());
     vi.unstubAllGlobals();
   });
