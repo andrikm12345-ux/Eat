@@ -10,6 +10,10 @@
 .main[data-has-fab] {
   --chrome-bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--fab-clearance));
 }
+.screen {
+  min-width: 0;
+  overflow-x: clip;
+}
 :global(html[data-kbd='1']) .main {
   --chrome-bottom: 0px;
 }

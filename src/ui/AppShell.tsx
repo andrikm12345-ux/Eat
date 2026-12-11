@@ -154,8 +154,10 @@ export function AppShell() {
             </div>
           }
         >
-          <div key={pathname} className={pageClass(pathname, navType)}>
-            <Outlet />
+          <div className={styles.screen}>
+            <div key={pathname} className={pageClass(pathname, navType)}>
+              <Outlet />
+            </div>
           </div>
         </Suspense>
       </main>

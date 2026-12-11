@@ -40,7 +40,7 @@ export function RouteScroll() {
 
     const restore = () => {
       if (target !== undefined) {
-        window.scrollTo({ top: target, behavior: 'instant' });
+        window.scrollTo({ left: 0, top: target, behavior: 'instant' });
         if (Math.abs(window.scrollY - target) < 2) stop();
       } else {
         const anchor = document.getElementById(decodeAnchor(hash));
@@ -59,7 +59,7 @@ export function RouteScroll() {
     // A link can be activated before Safari dispatches the queued scroll event.
     // Capture the current position before the navigation handler runs.
     window.addEventListener('click', stop, { capture: true, passive: true });
-    if (pathChanged) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (pathChanged) window.scrollTo({ left: 0, top: 0, behavior: 'instant' });
     if (pending) {
       observer?.observe(document.getElementById('root') ?? document.body);
       for (const event of inputEvents) window.addEventListener(event, stop, { passive: true });

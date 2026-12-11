@@ -13,6 +13,10 @@ body {
 }
 
 html {
+  /* Keep off-screen route transitions from widening the mobile viewport. */
+  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   scroll-padding-top: calc(var(--safe-top) + var(--backbar-height) + var(--sp-2));
   scroll-padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--sp-2));
 }

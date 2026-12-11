@@ -32,6 +32,6 @@
   margin: 0;
 }
 
-:global(main[data-has-nav]) > div > .page:has(> .head) {
+:where(:global(main[data-has-nav])) .page:has(> .head) {
   padding-top: var(--page-gutter);
 }
