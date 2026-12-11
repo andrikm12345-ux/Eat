@@ -11,6 +11,9 @@ describe('shop and price of a product', () => {
     await renderApp('/foods/new');
     await user.type(await screen.findByLabelText(ru.foods.name), 'Творог цена');
     await user.type(screen.getByLabelText(ru.foods.kcal), '90');
+    const buy = screen.getByText(ru.foods.buyTitle);
+    expect(screen.getByLabelText(ru.foods.price)).not.toBeVisible();
+    await user.click(buy);
     await user.type(screen.getByLabelText(ru.foods.store, { selector: 'input' }), 'Магнит');
     await user.type(screen.getByLabelText(ru.foods.price), '90');
     await user.click(screen.getByRole('radio', { name: ru.foods.priceForPack }));

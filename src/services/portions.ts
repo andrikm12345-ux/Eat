@@ -7,6 +7,25 @@ export function per100FromPortion(nutrients: Nutrients, size: number): Nutrients
   return scaleNutrients(nutrients, 10_000 / size);
 }
 
+/** Older review results stored a confirmed piece as a serving rather than a default portion. */
+export function savedPiece(food: Pick<Food, 'servings'>) {
+  return food.servings.find((s) => /^(?:1\s*)?шт\.?$/i.test(s.label.trim()) && s.grams > 0);
+}
+
+export function defaultPortion(
+  food: Pick<Food, 'portion' | 'servings' | 'per100g' | 'unit' | 'preferGrams'>,
+) {
+  if (food.portion || food.unit || food.preferGrams) return food.portion;
+  const piece = savedPiece(food);
+  if (!piece) return undefined;
+  return {
+    kind: 'piece',
+    label: 'шт.',
+    grams: piece.grams,
+    nutrients: scaleNutrients(food.per100g, piece.grams),
+  } satisfies FoodPortion;
+}
+
 export function portionItem(
   food: Pick<Food, 'id' | 'name' | 'nutritionEvidence'>,
   portion: FoodPortion,

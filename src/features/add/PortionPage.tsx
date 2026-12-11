@@ -7,7 +7,7 @@ import { isKcalInconsistent, scaleNutrients } from '../../domain/nutrients';
 import type { Food } from '../../domain/types';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
-import { portionItem } from '../../services/portions';
+import { defaultPortion, portionItem } from '../../services/portions';
 import { logFood } from '../../services/entries';
 import { toast, useUi } from '../../state/ui';
 import { Button, Card, Chips, Collapsible, Notice, NumberField, Row, Stat } from '../../ui/kit';
@@ -29,7 +29,8 @@ export default function PortionPage() {
       </Page>
     );
   if (food === null) return <Page title={t.title}>{t.notFound}</Page>;
-  return <Portion food={food} />;
+  const portion = defaultPortion(food);
+  return <Portion food={portion ? { ...food, portion } : food} />;
 }
 
 function Portion({ food }: { food: Food }) {
@@ -100,6 +101,8 @@ function Portion({ food }: { food: Food }) {
           barcode: food.barcode,
           per100g: food.per100g,
           servings: food.servings,
+          portion: food.portion,
+          preferGrams: food.preferGrams,
           unit: food.unit,
           source: 'user',
           verified: food.verified,

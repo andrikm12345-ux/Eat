@@ -1,4 +1,4 @@
-import { hasGramNutrition } from './portions';
+import { hasGramNutrition, savedPiece } from './portions';
 import { bestMatch, buildIndex, tokenize, stemOf, type IndexedItem } from '../domain/search';
 import { atwaterKcal, emptyNutrients, isKcalInconsistent, withKcal } from '../domain/nutrients';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
@@ -39,7 +39,7 @@ const discrepancy = (left: number, right: number) =>
 /** Label of the one-piece serving a food keeps (saved from the review screen). */
 export const PIECE_LABEL = '1 шт';
 const pieceServing = (f: Food): number | undefined =>
-  f.servings.find((s) => s.label === PIECE_LABEL || s.label === 'шт')?.grams;
+  f.preferGrams ? undefined : f.portion?.kind === 'piece' ? f.portion.grams : savedPiece(f)?.grams;
 
 /**
  * Exact product identities can use confirmed catalog or card data. Similar catalog products are alternatives.

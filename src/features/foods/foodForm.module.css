@@ -51,3 +51,16 @@
   font-size: var(--fs-6);
   color: var(--text-muted);
 }
+
+.portionSummary {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-field);
+  background: var(--accent-wash);
+  font-variant-numeric: tabular-nums;
+}
+
+.fieldCaption {
+  margin: 0 0 var(--sp-1);
+  color: var(--text-muted);
+}

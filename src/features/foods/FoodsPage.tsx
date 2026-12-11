@@ -10,7 +10,7 @@ import { normalizeSearch } from '../../domain/text';
 import type { Food, Nutrients } from '../../domain/types';
 import { ru } from '../../i18n/ru';
 import { itemFromFood } from '../../services/entries';
-import { amountLabel, portionItem } from '../../services/portions';
+import { amountLabel, defaultPortion, portionItem } from '../../services/portions';
 import { toast } from '../../state/ui';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { IconMore } from '../../ui/icons';
@@ -28,8 +28,6 @@ const filters = [
   ['recent', 'Недавние'],
   ['frequent', 'Частые'],
 ] as const;
-const unit = (f: Food) => f.portion?.label ?? (f.unit || 'г');
-const step = (f: Food) => (f.portion || f.unit ? 1 : 10);
 
 function macros(n: Nutrients) {
   const value = (amount?: number) => (amount === undefined ? '—' : formatGrams(amount));
@@ -37,24 +35,23 @@ function macros(n: Nutrients) {
 }
 
 function makeItem(f: Food, count: number) {
-  if (f.portion) return portionItem(f, f.portion, count);
+  const portion = defaultPortion(f);
+  if (portion) return portionItem(f, portion, count);
   const serving = f.unit ? f.servings.find((s) => s.label === f.unit) : undefined;
   const item = itemFromFood(f, count * (serving?.grams ?? 1));
   if (serving) item.quantity = { count, unit: serving.label, gramsPerUnit: serving.grams };
   return item;
 }
 
-function foodBasis(f: Food) {
-  const portion = f.portion;
+function foodBasis(portion: Food['portion']) {
   if (!portion) return '100 г';
   const size = portion.grams
     ? `${formatGrams(portion.grams)} г`
     : portion.milliliters
       ? `${formatGrams(portion.milliliters)} мл`
       : undefined;
-  return size && normalizeSearch(size) !== normalizeSearch(portion.label)
-    ? `${portion.label} · ${size}`
-    : portion.label;
+  const label = portion.kind === 'piece' ? '1 шт.' : portion.label;
+  return size && normalizeSearch(size) !== normalizeSearch(label) ? `${label} · ${size}` : label;
 }
 
 function FoodOrigin({ food }: { food: Food }) {
@@ -267,7 +264,10 @@ export default function FoodsPage() {
       {!!visible.length && (
         <ul className={styles.foods}>
           {visible.map((food) => {
-            const n = food.portion?.nutrients ?? food.per100g;
+            const portion = defaultPortion(food);
+            const n = portion?.nutrients ?? food.per100g;
+            const unit = portion?.label ?? food.unit ?? 'г';
+            const step = portion || food.unit ? 1 : 10;
             return (
               <li key={food.id} className={styles.product}>
                 <div className={styles.nameRow}>
@@ -284,7 +284,7 @@ export default function FoodsPage() {
                   </button>
                 </div>
                 <div className={styles.nutrients}>
-                  {foodBasis(food)} ·{' '}
+                  {foodBasis(portion)} ·{' '}
                   {n.kcal === undefined ? '— ккал' : `${formatKcal(n.kcal)} ккал`} · {macros(n)}
                 </div>
                 <div className={styles.quantityRow}>
@@ -300,7 +300,7 @@ export default function FoodsPage() {
                       onClick={() =>
                         setBasket((b) => ({
                           ...b,
-                          [food.id]: Math.max(0, (b[food.id] ?? 0) - step(food)),
+                          [food.id]: Math.max(0, (b[food.id] ?? 0) - step),
                         }))
                       }
                     >
@@ -310,7 +310,7 @@ export default function FoodsPage() {
                       label="Количество"
                       ariaLabel={`Количество: ${food.name}`}
                       value={basket[food.id] ?? 0}
-                      suffix={unit(food)}
+                      suffix={unit}
                       onChange={(v) => setBasket((b) => ({ ...b, [food.id]: v }))}
                     />
                     <button
@@ -319,7 +319,7 @@ export default function FoodsPage() {
                       onClick={() =>
                         setBasket((b) => ({
                           ...b,
-                          [food.id]: Math.max(0, b[food.id] ?? 0) + step(food),
+                          [food.id]: Math.max(0, b[food.id] ?? 0) + step,
                         }))
                       }
                     >
@@ -395,6 +395,11 @@ export default function FoodsPage() {
             <LinkButton variant="secondary" to={`/foods/${actions.id}/edit`}>
               Редактировать
             </LinkButton>
+            {!defaultPortion(actions) && !actions.unit && (
+              <LinkButton variant="secondary" to={`/foods/${actions.id}/edit?measure=piece`}>
+                Настроить учёт поштучно
+              </LinkButton>
+            )}
             <Button
               variant="secondary"
               onClick={() => {

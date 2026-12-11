@@ -35,6 +35,7 @@ export type FoodDraft = {
   barcode?: string | undefined;
   per100g: Partial<Nutrients>;
   portion?: Food['portion'];
+  preferGrams?: true;
   manufacturer?: string;
   category?: string;
   servings: Serving[];
@@ -46,6 +47,7 @@ export type FoodDraft = {
 
 export type SavedFood = Pick<Food, 'name' | 'per100g' | 'servings'> & {
   portion?: Food['portion'];
+  preferGrams?: true;
   manufacturer?: string;
   category?: string;
   brand?: string;
@@ -76,6 +78,7 @@ export function FoodForm({
   extraActions,
   logger,
   allowPortion = false,
+  startInPieces = false,
 }: {
   initial: FoodDraft;
   /** Shops entered before, offered as quick choices. */
@@ -84,6 +87,7 @@ export function FoodForm({
   saveLabel?: string;
   extraActions?: React.ReactNode;
   allowPortion?: boolean;
+  startInPieces?: boolean;
   /**
    * Adds a "how much did you eat" block: the portion is recalculated from the per-100 g values
    * as the grams change, and one button saves the food and logs it.
@@ -92,7 +96,7 @@ export function FoodForm({
     onLog: (
       d: SavedFood,
       grams: number,
-      opts?: { save: boolean; snapshot: Nutrients },
+      opts?: { save: boolean; snapshot: Nutrients; count: number },
     ) => void | Promise<void>;
     both?: boolean;
   };
@@ -101,10 +105,10 @@ export function FoodForm({
   const [brand, setBrand] = useState(initial.brand ?? '');
   const [barcode, setBarcode] = useState(initial.barcode ?? '');
   const [mode, setMode] = useState<'100' | 'portion'>(initial.portion ? 'portion' : '100');
-  const [labelPer100, setLabelPer100] = useState(false);
   const [measure, setMeasure] = useState<'g' | 'ml' | 'piece' | 'serving'>(
-    initial.portion?.kind ?? 'g',
+    initial.portion?.kind ?? (startInPieces ? 'piece' : 'g'),
   );
+  const [measureChosen, setMeasureChosen] = useState(!!initial.preferGrams);
   const [size, setSize] = useState<number | null>(initial.portion?.grams ?? null);
   const [volume, setVolume] = useState<number | null>(initial.portion?.milliliters ?? null);
   const [label, setLabel] = useState(initial.portion?.label ?? '');
@@ -115,7 +119,9 @@ export function FoodForm({
   });
   const [busy, setBusy] = useState(false);
   const saving = useRef(false);
-  const drafts = useRef<Partial<Record<'100' | 'portion', typeof n>>>({});
+  const drafts = useRef<Partial<Record<string, typeof n>>>({});
+  const sizes = useRef<Partial<Record<typeof measure, number | null>>>({});
+  const volumes = useRef<Partial<Record<typeof measure, number | null>>>({});
   const [servings, setServings] = useState<{ label: string; grams: number | null }[]>(
     initial.servings,
   );
@@ -174,50 +180,67 @@ export function FoodForm({
   for (const [k, v] of Object.entries(n)) {
     if (typeof v === 'number' && !(k in entered)) entered[k] = v;
   }
-  const actual = allowPortion && mode === 'portion';
+  const actual = allowPortion && (mode === 'portion' || measure !== 'g');
+  const from100 = actual && mode === '100';
   const mass = size !== null && Number.isFinite(size) && size > 0 ? size : undefined;
   const ml = volume !== null && Number.isFinite(volume) && volume > 0 ? volume : undefined;
   const canConvert = mass !== undefined && measure !== 'ml';
   const normalized =
-    actual && !labelPer100 ? (canConvert ? per100FromPortion(entered, mass) : undefined) : entered;
-  const portionNutrition =
-    actual && labelPer100 && canConvert ? scaleNutrients(entered, mass) : entered;
+    mode === 'portion' ? (canConvert ? per100FromPortion(entered, mass) : undefined) : entered;
+  const portionNutrition = from100 && canConvert ? scaleNutrients(entered, mass) : entered;
   const per100g = normalized ?? emptyNutrients();
   const inconsistent = val('kcal') !== null && isKcalInconsistent(entered);
+  function convertBasis(multiplier: number) {
+    return Object.fromEntries(
+      Object.entries(n).map(([key, value]) => [
+        key,
+        typeof value === 'number' ? value * multiplier : value,
+      ]),
+    );
+  }
   function switchMode(next: '100' | 'portion') {
     if (next === mode) return;
-    drafts.current[mode] = n;
-    const portionMass =
-      mass ?? (next === 'portion' && measure === 'g' && grams && grams > 0 ? grams : undefined);
-    if (mode === 'portion' && labelPer100) {
-      setLabelPer100(false);
-    } else if (portionMass && measure !== 'ml') {
+    drafts.current[mode === '100' ? '100' : measure] = n;
+    const portionMass = mass ?? (next === 'portion' && measure === 'g' ? grams : null);
+    if (portionMass && measure !== 'ml') {
       if (!mass) setSize(portionMass);
-      const multiplier = next === 'portion' ? portionMass / 100 : 100 / portionMass;
-      setN((previous) =>
-        Object.fromEntries(
-          Object.entries(previous).map(([key, value]) => [
-            key,
-            typeof value === 'number' ? value * multiplier : value,
-          ]),
-        ),
-      );
-    } else setN(drafts.current[next] ?? {});
+      setN(convertBasis(next === 'portion' ? portionMass / 100 : 100 / portionMass));
+    } else {
+      setN(drafts.current[next === '100' ? '100' : measure] ?? {});
+    }
     setMode(next);
   }
+  function selectMeasure(next: typeof measure) {
+    if (next === measure) return;
+    setMeasureChosen(true);
+    sizes.current[measure] = size;
+    volumes.current[measure] = volume;
+    drafts.current[mode === '100' ? '100' : measure] = n;
+    setSize(sizes.current[next] ?? null);
+    setVolume(volumes.current[next] ?? null);
+    if (next === 'ml') {
+      setMode('portion');
+      setN(drafts.current.ml ?? {});
+    } else if (mode === 'portion') {
+      if (drafts.current[next]) setN(drafts.current[next]);
+      else {
+        setMode('100');
+        setN(canConvert ? convertBasis(100 / mass) : (drafts.current['100'] ?? {}));
+      }
+    }
+    setMeasure(next);
+  }
   const portionLabel =
-    measure === 'g'
-      ? 'порция'
-      : measure === 'ml'
-        ? label.trim() || 'порция'
-        : label.trim() || (measure === 'piece' ? 'шт.' : 'порция');
+    measure === 'piece' ? 'шт.' : measure === 'g' ? 'порция' : label.trim() || 'порция';
   const unitPortion: Food['portion'] = actual
     ? {
         kind: measure === 'g' ? 'serving' : measure,
         label: portionLabel,
         nutrients: portionNutrition,
         ...(mass === undefined || measure === 'ml' ? {} : { grams: mass }),
-        ...(ml === undefined || measure === 'g' ? {} : { milliliters: ml }),
+        ...(ml === undefined || (measure !== 'ml' && measure !== 'serving')
+          ? {}
+          : { milliliters: ml }),
       }
     : undefined;
   // A serving needs grams. Without a name it is called "порция" (it used to be dropped silently);
@@ -237,8 +260,7 @@ export function FoodForm({
   const kcalOk = amountsOk && kcal >= 0 && (!normalized || normalized.kcal <= 900);
   const macrosOk = !normalized || normalized.protein + normalized.fat + normalized.carbs <= 100.5;
   const sizeOk =
-    !actual ||
-    (labelPer100 ? canConvert : measure === 'g' ? !!mass : measure === 'ml' ? !!ml : true);
+    !actual || (from100 ? canConvert : measure === 'g' ? !!mass : measure === 'ml' ? !!ml : true);
   const valuesKnown =
     !actual || ['kcal', 'protein', 'fat', 'carbs'].every((key) => val(key) !== null);
   const valid =
@@ -247,10 +269,12 @@ export function FoodForm({
   const problem = !nameOk
     ? t.needName
     : !valuesKnown
-      ? 'Укажите калории и все три значения БЖУ для порции.'
+      ? 'Укажите калории, белки, жиры и углеводы.'
       : !sizeOk
-        ? labelPer100
-          ? 'Для пересчёта с этикетки укажите вес порции в граммах.'
+        ? from100
+          ? measure === 'piece'
+            ? 'Укажите вес одной штуки, чтобы посчитать КБЖУ по данным на 100 г.'
+            : 'Укажите вес порции, чтобы посчитать её КБЖУ.'
           : 'Укажите размер порции больше нуля.'
         : !kcalOk
           ? t.kcalRange
@@ -261,14 +285,17 @@ export function FoodForm({
               : priceNeedsGrams
                 ? t.packNeedsGrams
                 : null;
+  const count = actual && measure !== 'g' ? (pieces ?? 0) : 1;
   const eatenGrams = actual
-    ? (unitPortion?.grams ?? 0)
+    ? (unitPortion?.grams ?? 0) * count
     : pieceServing
       ? (pieces ?? 0) * pieceServing.grams
       : (grams ?? 0);
-  const portion = actual ? portionNutrition : scaleNutrients(per100g, eatenGrams);
+  const portion = actual
+    ? scaleNutrients(portionNutrition, count * 100)
+    : scaleNutrients(per100g, eatenGrams);
   const gramsOk = actual
-    ? sizeOk
+    ? sizeOk && count > 0 && count <= 1000
     : pieceServing
       ? pieces !== null && pieces > 0 && pieces <= 1000
       : grams !== null && grams > 0 && grams < 5000;
@@ -278,6 +305,7 @@ export function FoodForm({
     per100g,
     servings: validServings,
     ...(unitPortion ? { portion: unitPortion } : {}),
+    ...(measureChosen && measure === 'g' && !actual ? { preferGrams: true as const } : {}),
     ...(manufacturer.trim() ? { manufacturer: manufacturer.trim() } : {}),
     ...(category.trim() ? { category: category.trim() } : {}),
     ...(brand.trim() ? { brand: brand.trim() } : {}),
@@ -292,8 +320,22 @@ export function FoodForm({
     setBusy(true);
     try {
       if (action === 'save') await onSave(record());
-      else
-        await logger?.onLog(record(), eatenGrams, { save: action === 'both', snapshot: portion });
+      else {
+        const draft: SavedFood = record();
+        if (allowPortion && action === 'both' && !draft.portion && !draft.unit) {
+          draft.portion = {
+            kind: 'serving',
+            label: 'порция',
+            grams: eatenGrams,
+            nutrients: portion,
+          };
+        }
+        await logger?.onLog(draft, eatenGrams, {
+          save: action === 'both',
+          snapshot: portion,
+          count,
+        });
+      }
     } finally {
       saving.current = false;
       setBusy(false);
@@ -320,87 +362,68 @@ export function FoodForm({
           {...(codeSuspicious ? { hint: t.barcodeCheck } : {})}
         />
       </Card>
-      <Card title={t.buyTitle}>
-        <TextField label={t.store} value={store} onChange={setStore} />
-        {stores.length > 0 && (
-          <Chips
-            label={t.store}
-            value={store.trim()}
-            onChange={setStore}
-            options={stores.slice(0, 6).map((s) => ({ value: s, label: s }))}
-          />
-        )}
-        <NumberField label={t.price} suffix="₽" value={price} onChange={setPrice} />
-        <Chips
-          label={t.priceForLabel}
-          value={priceFor}
-          onChange={setPriceFor}
-          options={PRICE_OPTIONS}
-        />
-        {priceFor === 'pack' && (
-          <NumberField label={t.packGrams} suffix="г" value={packGrams} onChange={setPackGrams} />
-        )}
-        {per100Price !== null && (
-          <p className={styles.portionMacros}>{t.pricePer100(formatRub(per100Price))}</p>
-        )}
-      </Card>
-      <Card title={actual && !labelPer100 ? 'КБЖУ всей порции' : t.per100}>
+      <Card
+        title={
+          mode === '100'
+            ? 'КБЖУ на 100 г'
+            : measure === 'piece'
+              ? 'КБЖУ одной штуки'
+              : 'КБЖУ порции'
+        }
+      >
         {allowPortion && (
           <>
-            <Chips
-              label="Основа расчёта"
-              value={mode}
-              onChange={switchMode}
-              options={[
-                { value: '100', label: 'На 100 г' },
-                { value: 'portion', label: 'На мою порцию' },
-              ]}
-            />
-            {actual && (
-              <>
+            {!byPiece && (
+              <div>
+                <p className={styles.fieldCaption}>Как добавлять</p>
                 <Chips
-                  label="Единица порции"
+                  label="Как добавлять в дневник"
                   value={measure}
-                  onChange={setMeasure}
+                  onChange={selectMeasure}
                   options={[
                     { value: 'g', label: 'Граммы' },
-                    { value: 'ml', label: 'Миллилитры' },
                     { value: 'piece', label: 'Штуки' },
                     { value: 'serving', label: 'Своя порция' },
+                    { value: 'ml', label: 'Мл' },
                   ]}
                 />
-                {measure !== 'g' && (
-                  <TextField label="Название одной порции" value={label} onChange={setLabel} />
-                )}
-                {measure !== 'ml' && (
+              </div>
+            )}
+            {measure === 'serving' && (
+              <TextField label="Название одной порции" value={label} onChange={setLabel} />
+            )}
+            {measure !== 'ml' ? (
+              <>
+                <Chips
+                  label="На какое количество указаны КБЖУ"
+                  value={mode}
+                  onChange={switchMode}
+                  options={[
+                    { value: '100', label: 'На 100 г' },
+                    {
+                      value: 'portion',
+                      label: measure === 'piece' ? 'На 1 штуку' : 'На мою порцию',
+                    },
+                  ]}
+                />
+                {actual && (
                   <NumberField
-                    label={measure === 'g' ? 'Вес порции' : 'Вес одной единицы, если известен'}
+                    label={measure === 'piece' ? 'Вес одной штуки' : 'Вес порции'}
                     suffix="г"
                     value={size}
                     onChange={setSize}
-                  />
-                )}
-                {measure !== 'g' && (
-                  <NumberField
-                    label={measure === 'ml' ? 'Объём порции' : 'Объём одной единицы, если известен'}
-                    suffix="мл"
-                    value={volume}
-                    onChange={setVolume}
-                  />
-                )}
-                {(measure !== 'ml' || labelPer100) && (
-                  <Switch
-                    label="Цифры с этикетки на 100 г"
-                    checked={labelPer100}
-                    onChange={setLabelPer100}
                     hint={
-                      labelPer100
-                        ? 'Введите цифры с упаковки. Приложение пересчитает их на указанный вес.'
-                        : 'Поля ниже относятся ко всей порции. Включите переключатель, если цифры указаны на 100 г.'
+                      from100
+                        ? 'По этому весу приложение рассчитает КБЖУ из значений на 100 г.'
+                        : measure === 'g'
+                          ? undefined
+                          : 'Можно оставить пустым, если вес неизвестен.'
                     }
                   />
                 )}
               </>
+            ) : (
+              <NumberField label="Объём порции" suffix="мл" value={volume} onChange={setVolume} />
             )}
           </>
         )}
@@ -421,8 +444,9 @@ export function FoodForm({
           <NumberField label={t.fat} suffix="г" value={val('fat')} onChange={set('fat')} />
           <NumberField label={t.carbs} suffix="г" value={val('carbs')} onChange={set('carbs')} />
         </Row>
-        {actual && labelPer100 && canConvert && valuesKnown && (
-          <p className={styles.portionMacros} aria-live="polite">
+        {from100 && canConvert && valuesKnown && (
+          <p className={styles.portionSummary} aria-live="polite">
+            {measure === 'piece' ? '1 шт. · ' : ''}
             {formatGrams(mass)} г · {formatKcal(portionNutrition.kcal)} ккал · Б{' '}
             {formatGrams(portionNutrition.protein)} · Ж {formatGrams(portionNutrition.fat)} · У{' '}
             {formatGrams(portionNutrition.carbs)}
@@ -431,16 +455,15 @@ export function FoodForm({
         {inconsistent && !isSupplement && (
           <Notice>{t.inconsistent(formatKcal(atwaterKcal(macros)))}</Notice>
         )}
-        <Row>
-          {OPTIONAL.slice(0, 2).map((k) => (
-            <NumberField key={k} label={t[k]} suffix="г" value={val(k)} onChange={set(k)} />
+        <Collapsible inline title="Дополнительные нутриенты">
+          {Array.from({ length: 2 }, (_, i) => (
+            <Row key={i}>
+              {OPTIONAL.slice(i * 2, i * 2 + 2).map((k) => (
+                <NumberField key={k} label={t[k]} suffix="г" value={val(k)} onChange={set(k)} />
+              ))}
+            </Row>
           ))}
-        </Row>
-        <Row>
-          {OPTIONAL.slice(2).map((k) => (
-            <NumberField key={k} label={t[k]} suffix="г" value={val(k)} onChange={set(k)} />
-          ))}
-        </Row>
+        </Collapsible>
       </Card>
       {isSupplement && (
         <Card>
@@ -501,7 +524,16 @@ export function FoodForm({
       )}
       {logger && (
         <Card title={t.eatenTitle}>
-          {actual ? null : pieceServing ? (
+          {actual ? (
+            measure !== 'g' && (
+              <NumberField
+                label={measure === 'piece' ? 'Сколько штук съели' : 'Сколько порций съели'}
+                suffix={unitPortion?.label}
+                value={pieces}
+                onChange={setPieces}
+              />
+            )
+          ) : pieceServing ? (
             <NumberField
               label={t.eatenPieces(pieceServing.label)}
               suffix={pieceServing.label}
@@ -549,6 +581,30 @@ export function FoodForm({
           </div>
         </Card>
       )}
+      <Collapsible title={t.buyTitle}>
+        <TextField label={t.store} value={store} onChange={setStore} />
+        {stores.length > 0 && (
+          <Chips
+            label={t.store}
+            value={store.trim()}
+            onChange={setStore}
+            options={stores.slice(0, 6).map((s) => ({ value: s, label: s }))}
+          />
+        )}
+        <NumberField label={t.price} suffix="₽" value={price} onChange={setPrice} />
+        <Chips
+          label={t.priceForLabel}
+          value={priceFor}
+          onChange={setPriceFor}
+          options={PRICE_OPTIONS}
+        />
+        {priceFor === 'pack' && (
+          <NumberField label={t.packGrams} suffix="г" value={packGrams} onChange={setPackGrams} />
+        )}
+        {per100Price !== null && (
+          <p className={styles.portionMacros}>{t.pricePer100(formatRub(per100Price))}</p>
+        )}
+      </Collapsible>
       <div className={styles.actions}>
         {logger && (
           <Button

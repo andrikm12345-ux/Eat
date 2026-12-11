@@ -8,7 +8,7 @@ import { scaleNutrients } from '../../domain/nutrients';
 import { ru } from '../../i18n/ru';
 import { toast, useUi } from '../../state/ui';
 import { DateField, TimeField } from '../../ui/DateTimeFields';
-import { portionItem } from '../../services/portions';
+import { defaultPortion, portionItem } from '../../services/portions';
 import { Button, Card, Row, TextField } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import { addQs, useAddTarget } from '../add/addTarget';
@@ -62,13 +62,15 @@ export default function FoodEditPage() {
       </Page>
     );
 
+  const entryUnitGrams = entryItem?.quantity ? entryItem.quantity.gramsPerUnit : entryItem?.grams;
   const initial: FoodDraft = food
     ? {
         name: food.name,
         brand: food.brand,
         barcode: food.barcode,
         per100g: food.per100g,
-        portion: food.portion,
+        portion: defaultPortion(food),
+        preferGrams: food.preferGrams,
         manufacturer: food.manufacturer,
         category: food.category,
         servings: food.servings,
@@ -91,9 +93,7 @@ export default function FoodEditPage() {
                     ? ('ml' as const)
                     : ('serving' as const),
                 label: entryItem.quantity?.unit ?? 'порция',
-                ...(entryItem.grams > 0
-                  ? { grams: entryItem.quantity?.gramsPerUnit ?? entryItem.grams }
-                  : {}),
+                ...(entryUnitGrams && entryUnitGrams > 0 ? { grams: entryUnitGrams } : {}),
                 ...(entryItem.quantity?.millilitersPerUnit
                   ? { milliliters: entryItem.quantity.millilitersPerUnit }
                   : {}),
@@ -127,6 +127,7 @@ export default function FoodEditPage() {
         key={food?.id ?? 'new'}
         initial={initial}
         stores={stores}
+        startInPieces={params.get('measure') === 'piece'}
         allowPortion
         logger={
           manual
@@ -140,7 +141,11 @@ export default function FoodEditPage() {
                       ? await repos.foods.add({ ...draft, source: 'user', verified: true })
                       : undefined;
                     const { foodId: temporary, ...snapshot } = draft.portion
-                      ? portionItem({ id: created?.id ?? '', name: draft.name }, draft.portion, 1)
+                      ? portionItem(
+                          { id: created?.id ?? '', name: draft.name },
+                          draft.portion,
+                          options.count ?? 1,
+                        )
                       : {
                           foodId: created?.id,
                           name: draft.name,
@@ -188,6 +193,7 @@ export default function FoodEditPage() {
               barcode: d.barcode,
               unit: d.unit,
               portion: d.portion,
+              preferGrams: d.preferGrams,
               manufacturer: d.manufacturer,
               category: d.category,
               store: d.store,

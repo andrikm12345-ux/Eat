@@ -104,6 +104,8 @@ export type Food = BaseRecord & {
   favorite?: boolean;
   barcode?: string;
   portion?: FoodPortion;
+  /** Explicit choice to count a food in grams even if it has a one-piece serving. */
+  preferGrams?: true;
   per100g: Nutrients;
   servings: Serving[];
   source: 'user' | 'off' | 'base' | 'ai_label';
