@@ -1105,6 +1105,7 @@ export const ru = {
       productSaved: 'Продукт сохранён в «Мои продукты»',
       remove: 'Убрать фото',
       open: 'Открыть фото',
+      previewError: 'Не удалось показать фото. Попробуйте JPEG или PNG.',
       viewTitle: (n: number, of: number) => `Фото ${n} из ${of}`,
       note: 'Уточнение (необязательно)',
       notePlaceholder: 'Например: без масла, половину не доел',

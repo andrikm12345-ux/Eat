@@ -63,3 +63,10 @@
   border-radius: var(--r-field);
   margin-bottom: var(--sp-3);
 }
+
+.previewError {
+  display: block;
+  padding: var(--sp-1);
+  font-size: var(--fs-6);
+  overflow-wrap: anywhere;
+}

@@ -212,6 +212,15 @@ public final class MainActivity extends Activity {
                 } else takePhoto();
                 return true;
             }
+            if (GalleryPicker.supports(params.getAcceptTypes())) {
+                boolean multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                try {
+                    startActivityForResult(GalleryPicker.createIntent(multiple), CHOOSE_FILE);
+                    return true;
+                } catch (ActivityNotFoundException ignored) {
+                    // Some Android builds only provide a handler for the WebView's default intent.
+                }
+            }
             try {
                 startActivityForResult(params.createIntent(), CHOOSE_FILE);
             } catch (ActivityNotFoundException ignored) {
@@ -283,7 +292,13 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
-        if (code == CHOOSE_FILE) finishPicker(WebChromeClient.FileChooserParams.parseResult(result, data));
+        if (code == CHOOSE_FILE) {
+            Uri[] files = result == RESULT_OK ? GalleryPicker.selectedFiles(data) : null;
+            if (result == RESULT_OK && files == null && fileCallback != null) {
+                message("Не удалось получить выбранные файлы. Попробуйте выбрать их ещё раз.");
+            }
+            finishPicker(files);
+        }
         if (code == TAKE_PHOTO) finishPicker(result == RESULT_OK
                 ? new Uri[]{AppFiles.uri(AppFiles.CAMERA)} : null);
         if (code == CREATE_DOCUMENT) {

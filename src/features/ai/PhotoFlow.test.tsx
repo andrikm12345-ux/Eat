@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_KEYS } from '../../ai/settings';
@@ -160,6 +160,22 @@ describe('combined photo screen (flag on)', () => {
     await pickPhoto(user);
     await user.click(screen.getByRole('button', { name: ru.ai.photo.go }));
     expect(await screen.findByText(/Ключ API не принят/)).toBeVisible();
+  });
+
+  it('explains a broken preview and lets the user replace that photo', async () => {
+    await setup();
+    const user = userEvent.setup();
+    await renderApp('/add/ai-photo');
+    await pickPhoto(user);
+    const preview = screen.getByRole('button', { name: `${ru.ai.photo.open} 1` });
+    fireEvent.error(preview.querySelector('img')!);
+    expect(preview).toHaveTextContent(ru.ai.photo.previewError);
+    await user.click(screen.getByRole('button', { name: `${ru.ai.photo.remove} 1` }));
+    expect(screen.getByRole('button', { name: ru.ai.photo.go })).toBeDisabled();
+    await pickPhoto(user);
+    expect(
+      screen.getByRole('button', { name: `${ru.ai.photo.open} 1` }).querySelector('img'),
+    ).toBeVisible();
   });
 
   it('a tap on a thumbnail opens the photo; the cross in its corner removes it', async () => {

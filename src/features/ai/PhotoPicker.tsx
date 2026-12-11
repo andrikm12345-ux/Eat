@@ -8,6 +8,15 @@ import styles from './PhotoPicker.module.css';
 
 const t = ru.ai.photo;
 
+function Image({ url, className }: { url: string; className?: string }) {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <span className={styles.previewError}>{t.previewError}</span>
+  ) : (
+    <img className={className} src={url} alt="" onError={() => setFailed(true)} />
+  );
+}
+
 /**
  * Selects up to `max` image files and shows thumbnails: a tap opens the photo, the small cross
  * in its corner removes it.
@@ -30,7 +39,7 @@ export function PhotoPicker({
     onChange(files.filter((_, j) => j !== i));
     setOpen(null);
   };
-  const shown = open !== null && open < urls.length ? open : null;
+  const shownUrl = open === null ? undefined : urls[open];
   return (
     <div className={styles.wrap}>
       {files.length > 0 && (
@@ -43,7 +52,7 @@ export function PhotoPicker({
                 aria-label={`${t.open} ${i + 1}`}
                 onClick={() => setOpen(i)}
               >
-                <img src={u} alt="" />
+                <Image url={u} />
               </button>
               <button
                 type="button"
@@ -66,14 +75,14 @@ export function PhotoPicker({
         />
       )}
       <BottomSheet
-        open={shown !== null}
-        title={shown !== null ? t.viewTitle(shown + 1, urls.length) : ''}
+        open={Boolean(shownUrl)}
+        title={shownUrl && open !== null ? t.viewTitle(open + 1, urls.length) : ''}
         onClose={() => setOpen(null)}
       >
-        {shown !== null && (
+        {shownUrl && open !== null && (
           <>
-            <img src={urls[shown]} alt="" className={styles.full} />
-            <Button block variant="danger" onClick={() => remove(shown)}>
+            <Image key={shownUrl} url={shownUrl} className={styles.full} />
+            <Button block variant="danger" onClick={() => remove(open)}>
               {t.remove}
             </Button>
           </>
