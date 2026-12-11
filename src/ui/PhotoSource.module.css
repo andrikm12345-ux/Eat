@@ -29,7 +29,6 @@
   color: var(--text);
   font-weight: var(--fw-semibold);
   font-size: var(--fs-5);
-  white-space: nowrap;
   text-align: center;
   cursor: pointer;
 }
@@ -42,6 +41,8 @@
 }
 .btn input {
   position: absolute;
+  inset-inline-start: var(--sp-2);
+  inset-block-start: 50%;
   width: 1px;
   height: 1px;
   opacity: 0;
