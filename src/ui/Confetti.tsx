@@ -17,7 +17,8 @@ const palette = () => {
 export function Confetti(): null {
   const burst = useCelebrate((s) => s.burst);
   useEffect(() => {
-    if (!burst || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!burst || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return;
     const colors = palette();
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
@@ -46,6 +47,14 @@ export function Confetti(): null {
     }));
     let frame = 0;
     let raf = 0;
+    const stop = () => {
+      cancelAnimationFrame(raf);
+      canvas.remove();
+      document.removeEventListener('visibilitychange', checkVisibility);
+    };
+    const checkVisibility = () => {
+      if (document.hidden) stop();
+    };
     const tick = () => {
       ctx.clearRect(0, 0, w, h);
       for (const p of parts) {
@@ -61,13 +70,11 @@ export function Confetti(): null {
         ctx.restore();
       }
       if (++frame < 110) raf = requestAnimationFrame(tick);
-      else canvas.remove();
+      else stop();
     };
+    document.addEventListener('visibilitychange', checkVisibility);
     raf = requestAnimationFrame(tick);
-    return () => {
-      cancelAnimationFrame(raf);
-      canvas.remove();
-    };
+    return stop;
   }, [burst]);
   return null;
 }

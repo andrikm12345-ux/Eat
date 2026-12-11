@@ -56,6 +56,9 @@ export function RouteScroll() {
     const timeout = pending ? window.setTimeout(stop, 2000) : 0;
     const inputEvents = ['pointerdown', 'wheel', 'touchstart', 'keydown'] as const;
     window.addEventListener('scroll', remember, { passive: true });
+    // A link can be activated before Safari dispatches the queued scroll event.
+    // Capture the current position before the navigation handler runs.
+    window.addEventListener('click', stop, { capture: true, passive: true });
     if (pathChanged) window.scrollTo({ top: 0, behavior: 'instant' });
     if (pending) {
       observer?.observe(document.getElementById('root') ?? document.body);
@@ -69,6 +72,7 @@ export function RouteScroll() {
       observer?.disconnect();
       window.clearTimeout(timeout);
       window.removeEventListener('scroll', remember);
+      window.removeEventListener('click', stop, true);
       for (const event of inputEvents) window.removeEventListener(event, stop);
     };
   }, [key, pathname, hash, navigation]);
