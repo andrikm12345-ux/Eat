@@ -83,12 +83,14 @@ export type FoodPortion = {
   nutrients: Nutrients;
   grams?: number;
   milliliters?: number;
+  estimatedGrams?: true;
 };
 
 export type EntryQuantity = {
   count: number;
   unit: string;
   gramsPerUnit?: number;
+  estimatedGrams?: true;
   millilitersPerUnit?: number;
 };
 

@@ -110,7 +110,7 @@ function Review({ initial }: { initial: ReviewDraft }) {
           ...(notes ? { notes } : {}),
           ...(runId ? { aiRunId: runId } : {}),
         },
-        remember || keep.size ? { remember: new Set([...keep, ...(remember ? fixed : [])]) } : {},
+        { ...(remember ? { remember: new Set(fixed) } : {}), keep },
       );
       if (template) await saveAsTemplate(repos, e, template);
       setDraft(null);
@@ -300,7 +300,7 @@ function Review({ initial }: { initial: ReviewDraft }) {
                   </button>
                 </div>
                 <NumberField
-                  label={t.pieceWeight}
+                  label={i.piece.estimated ? 'Примерный вес одной штуки' : t.pieceWeight}
                   ariaLabel={`${t.pieceWeight}: ${i.name}`}
                   suffix="г"
                   value={pieceG}
@@ -430,9 +430,15 @@ function Review({ initial }: { initial: ReviewDraft }) {
                 }}
               />
             )}
-            {!i.foodId && (
+            {(!i.foodId || i.canSavePortion) && (
               <Switch
-                label="Сохранить в «Мои продукты»"
+                label={
+                  i.foodId
+                    ? i.piece
+                      ? 'Сохранить вес штуки в «Мои продукты»'
+                      : 'Сохранить порцию в «Мои продукты»'
+                    : 'Сохранить в «Мои продукты»'
+                }
                 checked={keep.has(i.key)}
                 onChange={(checked) =>
                   setKeep((previous) => {

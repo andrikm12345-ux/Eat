@@ -46,7 +46,7 @@ function makeItem(f: Food, count: number) {
 function foodBasis(portion: Food['portion']) {
   if (!portion) return '100 г';
   const size = portion.grams
-    ? `${formatGrams(portion.grams)} г`
+    ? `${portion.estimatedGrams ? '≈ ' : ''}${formatGrams(portion.grams)} г`
     : portion.milliliters
       ? `${formatGrams(portion.milliliters)} мл`
       : undefined;

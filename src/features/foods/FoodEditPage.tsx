@@ -93,6 +93,7 @@ export default function FoodEditPage() {
                     ? ('ml' as const)
                     : ('serving' as const),
                 label: entryItem.quantity?.unit ?? 'порция',
+                ...(entryItem.quantity?.estimatedGrams ? { estimatedGrams: true as const } : {}),
                 ...(entryUnitGrams && entryUnitGrams > 0 ? { grams: entryUnitGrams } : {}),
                 ...(entryItem.quantity?.millilitersPerUnit
                   ? { milliliters: entryItem.quantity.millilitersPerUnit }

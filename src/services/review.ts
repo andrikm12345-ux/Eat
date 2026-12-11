@@ -1,13 +1,32 @@
 import { scaleNutrients } from '../domain/nutrients';
-import type { EntryItem } from '../domain/types';
+import type { EntryItem, Food, FoodPortion } from '../domain/types';
 import { foodSearchKey, repos } from '../db/repos';
 import type { ReviewDraft, ReviewItem } from '../state/review';
 import { PIECE_LABEL } from './aiFood';
 import { rememberParts } from './mealMemory';
+import { canSaveDefaultPortion, savedPiece } from './portions';
 
 /** The "1 шт" serving of an item (nothing while the weight of a piece is empty). */
 const pieceServings = (i: ReviewItem) =>
   i.piece && i.piece.grams > 0 ? [{ label: PIECE_LABEL, grams: i.piece.grams }] : [];
+
+function reviewedPortion(
+  i: ReviewItem,
+  keepPortion: boolean,
+  food?: Food,
+): FoodPortion | undefined {
+  const pieceGrams = i.piece?.grams;
+  const piece = pieceGrams !== undefined && pieceGrams > 0;
+  const grams = piece ? pieceGrams : keepPortion ? i.grams : 0;
+  if (!(grams > 0)) return undefined;
+  return {
+    kind: piece ? 'piece' : 'serving',
+    label: piece ? 'шт.' : 'порция',
+    grams,
+    nutrients: scaleNutrients(food?.per100g ?? i.per100g, grams),
+    ...(piece && i.piece?.estimated ? { estimatedGrams: true } : {}),
+  };
+}
 
 export const reviewNutrients = (i: ReviewItem) =>
   i.snapshot?.nutrients ?? scaleNutrients(i.per100g, i.grams);
@@ -18,15 +37,27 @@ export const reviewNutrients = (i: ReviewItem) =>
  * estimate of the same dish starts from the corrected values. Without `remember` (the person
  * switched remembering off) neither the foods nor the described phrases are remembered.
  */
-export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<string> } = {}) {
+export async function saveReview(
+  d: ReviewDraft,
+  opts: { remember?: ReadonlySet<string>; keep?: ReadonlySet<string> } = {},
+) {
   // A product identified for a scanned barcode is always kept, so the next scan finds it.
-  const keep = new Set(opts.remember);
+  const keep = new Set([...(opts.remember ?? []), ...(opts.keep ?? [])]);
   const bound = d.barcode && d.items.length === 1 ? d.barcode : undefined;
   if (bound && d.items[0]) keep.add(d.items[0].key);
   const entry = await repos.db.transaction('rw', repos.db.entries, repos.db.foods, async () => {
     const foodIds = new Map<string, string>();
     for (const i of d.items) {
-      if (i.foodId || !keep.has(i.key)) continue;
+      if (!keep.has(i.key)) continue;
+      const keepPortion = !!opts.keep?.has(i.key);
+      if (i.foodId) {
+        const linked = keepPortion ? await repos.foods.get(i.foodId) : undefined;
+        if (linked && canSaveDefaultPortion(linked)) {
+          const portion = reviewedPortion(i, keepPortion, linked);
+          if (portion) await repos.foods.edit(linked.id, { portion });
+        }
+        continue;
+      }
       const key = foodSearchKey(i.name);
       const same = (await repos.foods.list()).find(
         (f) =>
@@ -34,6 +65,10 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
           (bound ? f.barcode === bound : f.searchKey === key && !f.barcode && !f.brand),
       );
       if (same?.verified) {
+        if (keepPortion && canSaveDefaultPortion(same)) {
+          const portion = reviewedPortion(i, keepPortion, same);
+          if (portion) await repos.foods.edit(same.id, { portion });
+        }
         foodIds.set(i.key, same.id);
       } else if (same) {
         const others = same.servings.filter((s) => s.label !== PIECE_LABEL);
@@ -42,14 +77,18 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
           per100g: i.per100g,
           verified: true,
           ...(bound ? { barcode: bound } : {}),
-          servings: piece.length ? [...others, ...piece] : same.servings,
+          servings: piece.length && !savedPiece(same) ? [...others, ...piece] : same.servings,
+          ...(!same.portion && !same.preferGrams && !savedPiece(same)
+            ? { portion: reviewedPortion(i, keepPortion) }
+            : {}),
         });
         foodIds.set(i.key, same.id);
       } else {
         const f = await repos.foods.add({
           name: i.name,
           per100g: i.per100g,
-          servings: pieceServings(i),
+          servings: i.piece?.estimated ? [] : pieceServings(i),
+          portion: reviewedPortion(i, keepPortion),
           source: 'user',
           ...(i.site?.evidence
             ? {
@@ -81,6 +120,7 @@ export async function saveReview(d: ReviewDraft, opts: { remember?: ReadonlySet<
                 count: i.grams / i.piece.grams,
                 unit: 'шт.',
                 gramsPerUnit: i.piece.grams,
+                ...(i.piece.estimated ? { estimatedGrams: true as const } : {}),
               },
             }
           : {}),

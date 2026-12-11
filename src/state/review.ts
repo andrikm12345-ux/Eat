@@ -23,7 +23,8 @@ export type ReviewItem = {
   /** AI assumed a hidden component (oil, sauce…). */
   assumed?: boolean;
   /** Weight of one piece, for countable products (the count is grams / piece.grams). */
-  piece?: { grams: number };
+  piece?: { grams: number; estimated?: true };
+  canSavePortion?: true;
   foodId?: string;
   recipeId?: string;
   /** What the AI took for granted ("без сахара"), shown so the person can confirm or change it. */

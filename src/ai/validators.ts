@@ -25,7 +25,7 @@ export type MealItem = {
   /** What the model took for granted without being told ("без сахара"): shown for checking. */
   assumption?: string;
   searchHint: string;
-  /** Countable products: how many pieces and what one piece weighs (both or neither). */
+  /** A count can be known before the weight of one piece is known. */
   pieces?: number;
   pieceGrams?: number;
 };
@@ -56,11 +56,15 @@ export function per100(
 }
 
 /** Pieces are a convenience: broken values are dropped instead of failing the whole answer. */
-export function pieceInfo(it: Record<string, unknown>): { pieces?: number; pieceGrams?: number } {
+export function pieceInfo(
+  it: Record<string, unknown>,
+  allowCountOnly = false,
+): { pieces?: number; pieceGrams?: number } {
   const n = it.pieces;
   const g = it.pieceGrams;
-  if (typeof n !== 'number' || typeof g !== 'number') return {};
-  if (!(n > 0 && n <= 100) || !(g > 0 && g <= 2000)) return {};
+  if (typeof n !== 'number' || !(n > 0 && n <= 100)) return {};
+  if (allowCountOnly && g == null) return { pieces: n };
+  if (typeof g !== 'number' || !(g > 0 && g <= 2000)) return {};
   return { pieces: n, pieceGrams: g };
 }
 
@@ -168,7 +172,7 @@ export function validateMeal(data: unknown): Valid<MealResult> {
         it.sourceRef > 0
           ? { sourceRef: it.sourceRef }
           : {}),
-        ...pieceInfo(it),
+        ...pieceInfo(it, true),
         searchHint: hintOf(
           typeof it.searchHint === 'string' && it.searchHint.trim() ? it.searchHint : it.name,
         ),

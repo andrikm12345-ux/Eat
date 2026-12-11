@@ -109,6 +109,7 @@ export function FoodForm({
     initial.portion?.kind ?? (startInPieces ? 'piece' : 'g'),
   );
   const [measureChosen, setMeasureChosen] = useState(!!initial.preferGrams);
+  const [estimatedGrams, setEstimatedGrams] = useState(!!initial.portion?.estimatedGrams);
   const [size, setSize] = useState<number | null>(initial.portion?.grams ?? null);
   const [volume, setVolume] = useState<number | null>(initial.portion?.milliliters ?? null);
   const [label, setLabel] = useState(initial.portion?.label ?? '');
@@ -238,6 +239,7 @@ export function FoodForm({
         label: portionLabel,
         nutrients: portionNutrition,
         ...(mass === undefined || measure === 'ml' ? {} : { grams: mass }),
+        ...(estimatedGrams && measure === 'piece' && mass ? { estimatedGrams: true as const } : {}),
         ...(ml === undefined || (measure !== 'ml' && measure !== 'serving')
           ? {}
           : { milliliters: ml }),
@@ -378,13 +380,11 @@ export function FoodForm({
                 <p className={styles.fieldCaption}>Как добавлять</p>
                 <Chips
                   label="Как добавлять в дневник"
-                  value={measure}
+                  value={measure === 'serving' ? 'g' : measure === 'ml' ? null : measure}
                   onChange={selectMeasure}
                   options={[
                     { value: 'g', label: 'Граммы' },
                     { value: 'piece', label: 'Штуки' },
-                    { value: 'serving', label: 'Своя порция' },
-                    { value: 'ml', label: 'Мл' },
                   ]}
                 />
               </div>
@@ -411,13 +411,18 @@ export function FoodForm({
                     label={measure === 'piece' ? 'Вес одной штуки' : 'Вес порции'}
                     suffix="г"
                     value={size}
-                    onChange={setSize}
+                    onChange={(weight) => {
+                      setSize(weight);
+                      setEstimatedGrams(false);
+                    }}
                     hint={
-                      from100
-                        ? 'По этому весу приложение рассчитает КБЖУ из значений на 100 г.'
-                        : measure === 'g'
-                          ? undefined
-                          : 'Можно оставить пустым, если вес неизвестен.'
+                      measure === 'piece' && estimatedGrams
+                        ? 'Вес оценён при распознавании. Можно уточнить.'
+                        : from100
+                          ? 'По этому весу приложение рассчитает КБЖУ из значений на 100 г.'
+                          : measure === 'g'
+                            ? undefined
+                            : 'Можно оставить пустым, если вес неизвестен.'
                     }
                   />
                 )}

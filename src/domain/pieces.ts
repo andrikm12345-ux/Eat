@@ -7,3 +7,16 @@ export const COUNTED_IN_PIECES = /таблет|капсул|драже|паст�
  * (kcal and macros stay under the limits of the product form) whatever the model guessed.
  */
 export const NOMINAL_PIECE_GRAMS = 10;
+
+export const packageAmount = (query: string) =>
+  /(?<!\p{L})(?:упаковк\p{L}*|пачк\p{L}*|коробк\p{L}*|набор\p{L}*|пакет\p{L}*)(?!\p{L})/iu.test(
+    query,
+  );
+
+/** Count a candy named in the singular, or with an explicitly stated count. */
+export function candyCount(query: string, count: number | null) {
+  if (packageAmount(query) || /(?<!\p{L})половин\p{L}*/iu.test(query)) return;
+  if (!/(?<!\p{L})конфет[ауы]?(?!\p{L})/iu.test(query)) return;
+  if (count !== null) return count > 0 && count <= 100 ? count : undefined;
+  return /(?<!\p{L})конфет[ау](?!\p{L})/iu.test(query) ? 1 : undefined;
+}

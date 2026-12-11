@@ -1,11 +1,17 @@
-import { hasGramNutrition, savedPiece } from './portions';
+import { canSaveDefaultPortion, hasGramNutrition, savedPiece } from './portions';
 import { bestMatch, buildIndex, tokenize, stemOf, type IndexedItem } from '../domain/search';
 import { atwaterKcal, emptyNutrients, isKcalInconsistent, withKcal } from '../domain/nutrients';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import type { LabelResult, MealResult } from '../ai/validators';
-import { COUNTED_IN_PIECES, NOMINAL_PIECE_GRAMS } from '../domain/pieces';
+import {
+  candyCount,
+  COUNTED_IN_PIECES,
+  NOMINAL_PIECE_GRAMS,
+  packageAmount,
+} from '../domain/pieces';
+import type { ParsedItem } from '../domain/mealText';
 import type { FoodDraft } from '../domain/off';
 
 import type { WebSource } from './webSearch';
@@ -53,6 +59,7 @@ export async function mealToDraft(
     aiRunId: string;
     /** The web references the AI was given, in the order of their numbers; none means no web. */
     refs?: WebSource[];
+    textParts?: readonly ParsedItem[];
   },
 ): Promise<ReviewDraft> {
   const index = buildIndex((await r.foods.list()).filter(hasGramNutrition));
@@ -84,15 +91,32 @@ export async function mealToDraft(
           ),
       );
     const own = exact ? pieceServing(exact) : undefined;
-    const pieceGrams = own;
-    const piece = it.pieces && pieceGrams ? { grams: pieceGrams } : undefined;
-    const grams = piece && it.pieces ? Math.round(it.pieces * piece.grams * 10) / 10 : it.grams;
+    const parts = meta.textParts ?? [];
+    const part =
+      parts.length === 1 && res.items.length === 1
+        ? parts[0]
+        : parts.find((p) => sameProduct(p.query, it.name) || sameProduct(p.query, it.searchHint));
+    const count = packageAmount(part?.raw ?? it.name)
+      ? undefined
+      : ((part && candyCount(part.query, part.count)) ?? it.pieces);
+    const total = part?.grams ?? it.grams;
+    const estimated = own ? exact?.portion?.estimatedGrams : part?.grams == null;
+    const pieceGrams = count ? (own ?? total / count) : undefined;
+    const piece =
+      pieceGrams && pieceGrams > 0 && pieceGrams <= 2000 && !exact?.preferGrams
+        ? { grams: pieceGrams, ...(estimated ? { estimated: true as const } : {}) }
+        : undefined;
+    const grams =
+      piece && count && own && part?.grams == null
+        ? Math.round(count * piece.grams * 10) / 10
+        : total;
     if (exact && (exact.source === 'user' || !facts)) {
       const f = exact;
       return {
         key: reviewKey(),
         grams,
         ...(piece ? { piece } : {}),
+        ...(canSaveDefaultPortion(f) ? { canSavePortion: true as const } : {}),
         name: f.name,
         per100g: f.per100g,
         foodId: f.id,
@@ -120,7 +144,7 @@ export async function mealToDraft(
       ...(piece ? { piece } : {}),
       ...ai,
       ...(site && facts ? { site, per100g: facts.nutrients, source: 'web' as const } : {}),
-      ...(!own && it.pieces ? { assumed: true } : {}),
+      ...(piece?.estimated ? { assumed: true } : {}),
       ...(conflict
         ? { evidenceWarning: 'Карточки товара расходятся. Сверьте КБЖУ с упаковкой.' }
         : {}),

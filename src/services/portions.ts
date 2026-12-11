@@ -26,6 +26,9 @@ export function defaultPortion(
   } satisfies FoodPortion;
 }
 
+export const canSaveDefaultPortion = (food: Food) =>
+  food.source === 'user' && !food.unit && !food.preferGrams && !defaultPortion(food);
+
 export function portionItem(
   food: Pick<Food, 'id' | 'name' | 'nutritionEvidence'>,
   portion: FoodPortion,
@@ -41,6 +44,7 @@ export function portionItem(
     quantity: {
       count,
       unit: portion.label,
+      ...(portion.estimatedGrams ? { estimatedGrams: true as const } : {}),
       ...(portion.grams === undefined ? {} : { gramsPerUnit: portion.grams }),
       ...(portion.milliliters === undefined ? {} : { millilitersPerUnit: portion.milliliters }),
     },
@@ -68,7 +72,8 @@ export function amountLabel(item: EntryItem): string {
   }
   const { count, unit, millilitersPerUnit } = item.quantity;
   const amount = `${formatGrams(count)} ${unit}`;
-  if (item.grams > 0 && unit !== 'г') return `${amount}, ${formatGrams(item.grams)} г`;
+  if (item.grams > 0 && unit !== 'г')
+    return `${amount}, ${item.quantity.estimatedGrams ? '≈ ' : ''}${formatGrams(item.grams)} г`;
   if (millilitersPerUnit !== undefined && unit !== 'мл')
     return `${amount}, ${formatGrams(count * millilitersPerUnit)} мл`;
   return amount;

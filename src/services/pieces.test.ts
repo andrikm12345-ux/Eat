@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { validateMeal } from '../ai/validators';
 import { ensureBaseFoods } from '../db/baseFoods';
+import { parseMealText } from '../domain/mealText';
 import { repos } from '../db/repos';
 import type { ReviewDraft } from '../state/review';
 import { clarifyMessage } from './aiClarify';
@@ -25,11 +26,14 @@ beforeEach(async () => {
 });
 
 describe('pieces in the AI answer', () => {
-  it('keeps valid pieces, drops broken or half-given ones without failing the answer', () => {
+  it('keeps a valid count without requiring piece weight and drops broken values', () => {
     const ok = validateMeal({ items: [item({ pieces: 2, pieceGrams: 60 })] });
     expect(ok.ok && ok.value.items[0]).toMatchObject({ pieces: 2, pieceGrams: 60 });
+    expect(validateMeal({ items: [item({ pieces: 2 })] })).toMatchObject({
+      ok: true,
+      value: { items: [{ pieces: 2 }] },
+    });
     for (const bad of [
-      { pieces: 2 },
       { pieceGrams: 60 },
       { pieces: 0, pieceGrams: 60 },
       { pieces: 2, pieceGrams: 5000 },
@@ -52,8 +56,26 @@ describe('mealToDraft with pieces', () => {
 
   it('does not treat an estimated weight per piece as measured', async () => {
     const d = await draftOf({ grams: 100, pieces: 2, pieceGrams: 60 });
-    expect(d.items[0]).toMatchObject({ grams: 100, assumed: true });
-    expect(d.items[0]).not.toHaveProperty('piece');
+    expect(d.items[0]).toMatchObject({
+      grams: 100,
+      assumed: true,
+      piece: { grams: 50, estimated: true },
+    });
+  });
+
+  it('divides an explicit candy count and keeps a package in grams', async () => {
+    const v = validateMeal({ items: [item({ name: 'Good Mix конфеты', grams: 60 })] });
+    if (!v.ok) throw new Error('invalid');
+    const counted = await mealToDraft(repos, v.value, at, {
+      ...meta,
+      textParts: parseMealText('2 конфеты Good Mix'),
+    });
+    expect(counted.items[0]).toMatchObject({ grams: 60, piece: { grams: 30, estimated: true } });
+    const pack = await mealToDraft(repos, v.value, at, {
+      ...meta,
+      textParts: parseMealText('упаковка конфет Good Mix'),
+    });
+    expect(pack.items[0]).not.toHaveProperty('piece');
   });
 
   it('without pieces nothing changes', async () => {

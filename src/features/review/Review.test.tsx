@@ -2,6 +2,9 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AI_KEYS } from '../../ai/settings';
+import { validateMeal } from '../../ai/validators';
+import { parseMealText } from '../../domain/mealText';
+import { mealToDraft } from '../../services/aiFood';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { useReview, withPer100, withPortionKcal, type ReviewItem } from '../../state/review';
@@ -293,5 +296,78 @@ describe('the AI answer that arrives after the quick catalog result', () => {
     expect(screen.queryByText('Быстрый разбор')).not.toBeInTheDocument();
     expect(screen.queryByText(t.upgradeGo)).not.toBeInTheDocument();
     expect(useReview.getState().upgrade).toBeNull();
+  });
+});
+
+it.each([false, true])(
+  'saves 30 g as one estimated Good Mix candy, including for an existing gram-only food (%s)',
+  async (existing) => {
+    const user = userEvent.setup();
+    const name = 'Good mix конфета шоколадная';
+    const per100g = { kcal: 527, protein: 5.9, fat: 28, carbs: 62 };
+    const food = existing
+      ? await repos.foods.add({ name, per100g, servings: [], source: 'user', verified: true })
+      : undefined;
+    const parsed = validateMeal({
+      items: [{ name, per100g, grams: 30, confidence: 'medium' }],
+    });
+    if (!parsed.ok) throw new Error('Invalid test meal');
+    const result = await mealToDraft(
+      repos,
+      parsed.value,
+      { date: '2026-03-01', time: '08:00' },
+      {
+        entrySource: 'ai_text',
+        aiRunId: 'text-test',
+        textParts: parseMealText('good mix шоколад конфета'),
+      },
+    );
+    useReview.getState().setDraft(result);
+    await renderApp('/review');
+    expect(await screen.findByLabelText(`${t.piecesLabel}: ${name}`)).toHaveValue('1');
+    expect(screen.getByLabelText(`${t.pieceWeight}: ${name}`)).toHaveValue('30');
+    expect(screen.getByText('Примерный вес одной штуки')).toBeVisible();
+    await user.click(
+      screen.getByRole('switch', {
+        name: existing ? 'Сохранить вес штуки в «Мои продукты»' : 'Сохранить в «Мои продукты»',
+      }),
+    );
+    await user.click(screen.getByRole('button', { name: t.save }));
+    await waitFor(async () => {
+      const [entry] = await repos.entries.byDate('2026-03-01');
+      expect(entry?.items[0]).toMatchObject({
+        grams: 30,
+        quantity: { count: 1, gramsPerUnit: 30, unit: 'шт.', estimatedGrams: true },
+      });
+      const matches = (await repos.foods.list()).filter((product) => product.name === name);
+      expect(matches).toHaveLength(1);
+      if (food) expect(matches[0]?.id).toBe(food.id);
+      expect(matches[0]?.portion).toMatchObject({
+        kind: 'piece',
+        grams: 30,
+        estimatedGrams: true,
+        nutrients: { kcal: 158.1 },
+      });
+    });
+  },
+);
+
+it('saves reviewed grams as the catalog portion, with its own calories and macros', async () => {
+  const user = userEvent.setup();
+  draft([shake({ name: 'Тушёная капуста', grams: 450 })]);
+  await renderApp('/review');
+  const weight = await screen.findByLabelText(`${ru.portion.grams}: Тушёная капуста`);
+  await user.clear(weight);
+  await user.type(weight, '300');
+  await user.click(screen.getByRole('switch', { name: 'Сохранить в «Мои продукты»' }));
+  await user.click(screen.getByRole('button', { name: t.save }));
+  await waitFor(async () => {
+    const [entry] = await repos.entries.byDate('2026-03-01');
+    expect(entry?.items[0]).toMatchObject({ grams: 300, nutrients: { kcal: 195 } });
+    const food = await repos.foods.get(entry!.items[0]!.foodId!);
+    expect(food).toMatchObject({
+      portion: { kind: 'serving', grams: 300, nutrients: { kcal: 195, protein: 7.5 } },
+      per100g: { kcal: 65 },
+    });
   });
 });

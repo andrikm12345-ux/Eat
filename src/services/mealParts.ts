@@ -1,4 +1,5 @@
-import { hasGramNutrition, portionItem } from './portions';
+import { canSaveDefaultPortion, defaultPortion, hasGramNutrition, portionItem } from './portions';
+import { candyCount } from '../domain/pieces';
 import type { WebSource } from './webSearch';
 import { PROMPT_MEAL } from '../ai/prompts';
 import { runAi } from '../ai/run';
@@ -44,7 +45,7 @@ export function catalogPortion(p: ParsedItem, foods: readonly Food[]): ReviewIte
     sameProduct(p.query, food.brand ? food.name + ' ' + food.brand : food.name),
   );
   const food = matches.length === 1 ? matches[0] : undefined;
-  const portion = food?.portion;
+  const portion = food && defaultPortion(food);
   if (!food || !portion) return;
   const count =
     p.milliliters !== undefined
@@ -190,7 +191,7 @@ export async function analyzeMealByParts(
   progress?.('catalog');
   const parts = parseMealText(text);
   const foods = await r.foods.list();
-  const personalPortions = foods.filter((food) => food.verified && food.portion);
+  const personalPortions = foods.filter((food) => food.verified && defaultPortion(food));
   const index = buildIndex(foods.filter(hasGramNutrition));
   const mem = await loadMemory(r);
   const known: ReviewItem[] = [];
@@ -206,8 +207,9 @@ export async function analyzeMealByParts(
       continue;
     }
     // A phrase saved before comes back as it was saved, without the AI.
+    const needsCandyPieces = p && candyCount(p.query, p.count) !== undefined;
     const hit = recall(mem, g.part);
-    if (hit) {
+    if (hit && (!needsCandyPieces || hit.items.some((item) => item.piece))) {
       const items = itemsFromMemory(hit, g.part).map((item) => markVolumeEstimate(item, g.part));
       known.push(...items);
       memory.push(partOf(g.part, items));
@@ -218,7 +220,7 @@ export async function analyzeMealByParts(
     // A quantity makes the catalog enough; without one only a near-exact name does ("банан"),
     // and the usual portion of that food is taken.
     const food = p ? confirmedCatalogMatch(index, p.query) : undefined;
-    if (p && food) {
+    if (p && food && (!needsCandyPieces || food.preferGrams)) {
       known.push(
         markVolumeEstimate(
           {
@@ -228,6 +230,7 @@ export async function analyzeMealByParts(
             per100g: food.per100g,
             foodId: food.id,
             source: 'catalog',
+            ...(canSaveDefaultPortion(food) ? { canSavePortion: true } : {}),
             confidence: hasQuantity(p) ? 'high' : 'medium',
           },
           p,
@@ -286,6 +289,7 @@ export async function analyzeMealByParts(
     entrySource: 'ai_text',
     aiRunId: runId,
     refs: sources,
+    textParts: todo,
   });
   // Each phrase the AI answered is remembered on save (with the user's corrections).
   const learned = split ? mapItemsToParts(todo, aiDraft.items) : [];
