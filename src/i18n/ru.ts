@@ -457,7 +457,6 @@ export const ru = {
       addFood: 'Добавить еду',
       ctaStart: 'начните день',
       share: 'Поделиться днём',
-      shareSub: 'итоги дня',
       shareText: (date: string, eaten: string, goal: string, p: string, f: string, c: string) =>
         `Мой день в CaloriQ, ${date}: ${eaten} из ${goal}\u00A0ккал · Б\u00A0${p} · Ж\u00A0${f} · У\u00A0${c}`,
       shared: 'Итоги дня скопированы',

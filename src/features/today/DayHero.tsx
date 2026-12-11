@@ -162,7 +162,7 @@ export function DayHero({
   };
 
   return (
-    <SkyHeader label={t.flowTitle} atmosphere>
+    <SkyHeader label={t.flowTitle} className={styles.hero} atmosphere>
       <div className={styles.top}>
         <div className={styles.avatar} aria-hidden="true">
           {name ? name.charAt(0) : 'C'}
@@ -214,38 +214,6 @@ export function DayHero({
         </button>
       </div>
 
-      <p className={styles.kcal}>
-        <b>
-          <span key={totals.kcal} className={styles.metricChange}>
-            {formatKcal(kcalShown)}
-          </span>
-        </b>{' '}
-        <span className={styles.muted}>{h.kcalOf}</span> <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
-        <span className={styles.muted}>{ru.units.kcal}</span>
-        {left !== null && (
-          <span className={`${styles.remain} ${over ? styles.overText : ''}`}>
-            {over
-              ? h.over(formatKcal(Math.abs(leftShown)))
-              : h.left(formatKcal(Math.max(0, leftShown)))}
-          </span>
-        )}
-      </p>
-      {!!goal?.kcal && (
-        <div
-          className={styles.energy}
-          role="progressbar"
-          aria-label="Калории за день"
-          aria-valuemin={0}
-          aria-valuenow={Math.min(totals.kcal, goal.kcal)}
-          aria-valuemax={goal.kcal}
-        >
-          <span
-            style={{
-              clipPath: `inset(0 ${100 * (1 - Math.min(1, totals.kcal / goal.kcal))}% 0 0 round 999px)`,
-            }}
-          />
-        </div>
-      )}
       <div className={styles.macros}>
         {macro(
           ru.foods.protein,
@@ -288,15 +256,45 @@ export function DayHero({
         ))}
       </div>
 
-      {done && !android ? (
-        <button type="button" className={styles.cta} onClick={share}>
+      <p className={styles.kcal}>
+        <b>
+          <span key={totals.kcal} className={styles.metricChange}>
+            {formatKcal(kcalShown)}
+          </span>
+        </b>{' '}
+        <span className={styles.muted}>{h.kcalOf}</span> <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
+        <span className={styles.muted}>{ru.units.kcal}</span>
+        {left !== null && (
+          <span className={`${styles.remain} ${over ? styles.overText : ''}`}>
+            {over
+              ? h.over(formatKcal(Math.abs(leftShown)))
+              : h.left(formatKcal(Math.max(0, leftShown)))}
+          </span>
+        )}
+      </p>
+      {!!goal?.kcal && (
+        <div
+          className={styles.energy}
+          role="progressbar"
+          aria-label="Калории за день"
+          aria-valuemin={0}
+          aria-valuenow={Math.min(totals.kcal, goal.kcal)}
+          aria-valuemax={goal.kcal}
+        >
+          <span
+            style={{
+              clipPath: `inset(0 ${100 * (1 - Math.min(1, totals.kcal / goal.kcal))}% 0 0 round 999px)`,
+            }}
+          />
+        </div>
+      )}
+      <button type="button" className={styles.cta} onClick={() => openAdd()}>
+        {date === today && next ? h.add[next] : h.addFood}
+        {entries.length === 0 && <small>{h.ctaStart}</small>}
+      </button>
+      {done && !android && (
+        <button type="button" className={styles.shareDay} onClick={share}>
           {h.share}
-          <small>{h.shareSub}</small>
-        </button>
-      ) : (
-        <button type="button" className={styles.cta} onClick={() => openAdd()}>
-          {date === today && next ? h.add[next] : h.addFood}
-          {entries.length === 0 && <small>{h.ctaStart}</small>}
         </button>
       )}
     </SkyHeader>

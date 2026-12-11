@@ -28,6 +28,17 @@ export function SkyHeader({
     >
       {atmosphere && <Atmosphere season={season} stars={sky.stars} />}
       <div className={styles.content}>{children}</div>
+      {atmosphere && (
+        <svg
+          className={styles.horizon}
+          viewBox="0 0 400 30"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d="M0 18 Q50 6 100 16 T200 14 T300 16 T400 12 V30 H0 Z" />
+          <path d="M0 24 Q60 16 120 22 T240 20 T400 20 V30 H0 Z" />
+        </svg>
+      )}
     </section>
   );
 }
