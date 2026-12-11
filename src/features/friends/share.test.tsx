@@ -38,7 +38,12 @@ it('sends a food from My Foods to the selected confirmed friend', async () => {
   vi.stubGlobal('WebSocket', undefined);
   const user = userEvent.setup();
   await renderApp('/foods');
-  await user.click(await screen.findByRole('button', { name: /Отправить другу: Бобы/ }));
+  await user.click(await screen.findByRole('button', { name: 'Действия: Бобы' }));
+  await user.click(
+    within(screen.getByRole('dialog', { name: 'Бобы' })).getByRole('button', {
+      name: 'Поделиться',
+    }),
+  );
   const dialog = screen.getByRole('dialog', { name: ru.friends.shareItem });
   const select = await within(dialog).findByLabelText(ru.friends.chooseFriend);
   expect(within(dialog).queryByRole('option', { name: '@vera' })).toBeNull();
