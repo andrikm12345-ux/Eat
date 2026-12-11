@@ -5,6 +5,8 @@ import { repos } from '../../db/repos';
 import { SETTINGS } from '../../db/settingsKeys';
 import { ACCOUNT } from '../../services/account';
 import { ru } from '../../i18n/ru';
+import { webDevice } from '../../pwa/webDevice';
+import { isAndroidApp } from '../../services/android';
 import { exportCsv, importJson, parseBackup, saveBackup, type Backup } from '../../services/backup';
 import { shareOrDownload } from '../../services/ics';
 import { toast } from '../../state/ui';
@@ -50,6 +52,9 @@ export default function DataPage() {
     <Page title={t.title}>
       <Card title={t.exportTitle}>
         <p className={styles.muted}>{isAdmin ? t.exportHintAdmin : t.exportHint}</p>
+        <p className={styles.muted}>
+          {isAndroidApp ? t.saveAndroid : webDevice() === 'ios' ? t.saveIos : t.saveWeb}
+        </p>
         <p className={styles.muted}>
           {last ? t.lastBackup(formatDateRu(last.slice(0, 10))) : t.noBackup}
         </p>

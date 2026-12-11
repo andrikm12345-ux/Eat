@@ -53,7 +53,7 @@ final class RequiredUpdateDialog extends Dialog {
 
         update = new Button(context);
         update.setAllCaps(false);
-        update.setText("Обновить");
+        update.setText("Установить обновление");
         update.setTextSize(17);
         update.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         update.setTextColor(0xffffffff);

@@ -6,10 +6,10 @@ type AndroidBridge = {
   saveDocument(id: string, name: string, mime: string, base64: string): void;
 };
 
-export const android =
-  import.meta.env.MODE === 'android'
-    ? (window as Window & { EatAndroid?: AndroidBridge }).EatAndroid
-    : undefined;
+export const isAndroidApp = import.meta.env.MODE === 'android';
+export const android = isAndroidApp
+  ? (window as Window & { EatAndroid?: AndroidBridge }).EatAndroid
+  : undefined;
 
 export async function copyText(text: string) {
   if (!android) await navigator.clipboard.writeText(text);

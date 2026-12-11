@@ -4,6 +4,7 @@ import type { Food } from '../../domain/types';
 import { repos } from '../../db/repos';
 import { ru } from '../../i18n/ru';
 import { identifyBarcodeOnWeb } from '../../services/barcodeWeb';
+import { isAndroidApp } from '../../services/android';
 import { attachBarcode, lookupBarcode } from '../../services/off';
 import { toast } from '../../state/ui';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -133,7 +134,13 @@ export default function BarcodePage() {
             </div>
           )}
           {camError ? (
-            <Notice>{camError === 'denied' ? t.cameraDenied : t.cameraUnavailable}</Notice>
+            <Notice>
+              {camError === 'denied'
+                ? isAndroidApp
+                  ? t.cameraDeniedAndroid
+                  : t.cameraDenied
+                : t.cameraUnavailable}
+            </Notice>
           ) : (
             <p className={styles.hint}>{t.hint}</p>
           )}

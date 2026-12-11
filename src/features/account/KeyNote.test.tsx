@@ -38,6 +38,7 @@ describe('the AI key is mentioned to the administrator only', () => {
 describe('storage screen', () => {
   it('names the AI key only for the administrator', async () => {
     await signIn(false);
+    await repos.settings.set(ACCOUNT.lastSync, '2026-12-11T12:00:00Z');
     const first = await renderApp('/more/storage');
     expect(await screen.findByText(ru.storage.cloudOn('ivan'))).toBeVisible();
     expect(screen.queryByText(/ключ ИИ/)).not.toBeInTheDocument();

@@ -54,18 +54,21 @@
       ';color:' +
       (dark ? '#fff2e5' : '#3c261e');
     var text = document.createElement('p');
-    text.textContent =
-      'Приложение не загрузилось. Нажмите «Обновить приложение»: сохранённые файлы сбросятся и загрузятся заново. Ваши записи при этом не удаляются.';
+    var android = Boolean(window.EatAndroid);
+    text.textContent = android
+      ? 'CaloriQ не загрузился. Перезагрузите приложение и попробуйте снова.'
+      : 'CaloriQ не загрузился. Перезагрузите страницу, чтобы заново загрузить файлы приложения.';
     text.style.cssText = 'max-width:320px;margin:0';
     var button = document.createElement('button');
     button.id = 'boot-fix-button';
     button.type = 'button';
-    button.textContent = 'Обновить приложение';
+    button.textContent = android ? 'Перезагрузить CaloriQ' : 'Перезагрузить и обновить';
     button.style.cssText =
       'min-height:48px;padding:0 24px;border:0;border-radius:999px;background:linear-gradient(135deg,#a63220,#ba4b23);color:#fff;font:600 17px -apple-system,system-ui,sans-serif';
     button.addEventListener('click', function () {
       button.disabled = true;
-      resetFiles();
+      if (android) location.reload();
+      else resetFiles();
     });
     box.appendChild(text);
     box.appendChild(button);

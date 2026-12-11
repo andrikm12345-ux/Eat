@@ -9,6 +9,7 @@ import {
   useSearchParams,
 } from 'react-router';
 import { useProfile } from '../db/hooks';
+import { isAndroidApp } from '../services/android';
 import { repos } from '../db/repos';
 import { ACCOUNT } from '../services/account';
 import { AddSheet } from '../features/add/AddSheet';
@@ -47,13 +48,15 @@ function StuckNotice() {
   return (
     <main className={styles.main}>
       <Card title={ru.stuck.title}>
-        <p>{ru.stuck.text}</p>
+        <p>{isAndroidApp ? ru.stuck.androidText : ru.stuck.text}</p>
         <Button block onClick={() => window.location.reload()}>
           {ru.stuck.reload}
         </Button>
-        <Button block variant="secondary" onClick={() => void forceUpdate()}>
-          {ru.stuck.update}
-        </Button>
+        {!isAndroidApp && (
+          <Button block variant="secondary" onClick={() => void forceUpdate()}>
+            {ru.stuck.update}
+          </Button>
+        )}
       </Card>
     </main>
   );

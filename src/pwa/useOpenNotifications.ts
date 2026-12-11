@@ -1,4 +1,4 @@
-import { android } from '../services/android';
+import { isAndroidApp } from '../services/android';
 import { useEffect } from 'react';
 import { toLocalDate } from '../domain/dates';
 import { repos } from '../db/repos';
@@ -11,7 +11,7 @@ import { ru } from '../i18n/ru';
  */
 export function useOpenNotifications() {
   useEffect(() => {
-    if (android || !('Notification' in window)) return;
+    if (isAndroidApp || !('Notification' in window)) return;
     const check = async () => {
       const on = await repos.settings.get(
         SETTINGS.notifyWhileOpen.key,
@@ -25,12 +25,19 @@ export function useOpenNotifications() {
       const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       if (hhmm < time || (await repos.settings.get(key, false))) return;
       if ((await repos.weights.latest())?.date === today) return;
-      await repos.settings.set(key, true);
-      new Notification(ru.appName, {
+      const options = {
         body: ru.reminders.notifyWeigh,
         icon: '/icons/icon-192.png',
         tag: 'weigh',
-      });
+      };
+      try {
+        const worker = await navigator.serviceWorker?.getRegistration();
+        if (worker?.active) await worker.showNotification(ru.appName, options);
+        else new Notification(ru.appName, options);
+        await repos.settings.set(key, true);
+      } catch {
+        // Some mobile browsers only show notifications after the worker activates.
+      }
     };
     void check();
     const id = window.setInterval(() => void check(), 60_000);

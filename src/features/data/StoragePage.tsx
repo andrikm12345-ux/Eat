@@ -22,7 +22,13 @@ export default function StoragePage() {
     <Page title={t.title}>
       {cloud && (
         <Card>
-          <p>{cloud.signedIn ? t.cloudOn(cloud.login, cloud.admin) : t.cloudOff}</p>
+          <p>
+            {cloud.signedIn
+              ? cloud.last
+                ? t.cloudOn(cloud.login, cloud.admin)
+                : t.cloudPending
+              : t.cloudOff}
+          </p>
           {cloud.signedIn && cloud.last && (
             <p className={styles.muted}>
               {t.cloudLast(new Date(cloud.last).toLocaleString('ru-RU'))}

@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { repos } from '../../db/repos';
 import { SETTINGS } from '../../db/settingsKeys';
-import { android } from '../../services/android';
+import { android, isAndroidApp } from '../../services/android';
 import { ru } from '../../i18n/ru';
 import { forceUpdate } from '../../pwa/forceUpdate';
+import { isInstalledWebApp, webDevice } from '../../pwa/webDevice';
 import { Button, Card, Notice, Switch } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import styles from '../add/add.module.css';
@@ -15,25 +16,37 @@ export default function AboutPage() {
   const [offline, setOffline] = useState(false);
   const settings = SETTINGS.skyEffects;
   const effects = useLiveQuery(() => repos.settings.get(settings.key, settings.def), []);
+  const device = isAndroidApp ? null : webDevice();
+  const installHint =
+    !device || isInstalledWebApp()
+      ? null
+      : device === 'ios'
+        ? t.iphone
+        : device === 'android'
+          ? t.android
+          : t.desktop;
   return (
     <Page title={t.title}>
       <Card>
         <img src="/icons/caloriq.svg" width="64" height="64" alt="" />
-        <h2>CaloriQ</h2>
+        <h2>{ru.appName}</h2>
         <p className={styles.muted}>{t.version(__APP_RELEASE__)}</p>
-        <p>Дневник питания, веса и активности. Записывайте еду вручную или с помощью ИИ.</p>
+        <p>{t.text}</p>
         {offline && <Notice>{t.updateOffline}</Notice>}
+        {isAndroidApp && !android && <Notice>{t.androidUpdateUnavailable}</Notice>}
+        <p className={styles.muted}>{isAndroidApp ? t.androidUpdateHint : t.updateText}</p>
         <Button
           block
           variant="secondary"
+          disabled={isAndroidApp && !android}
           onClick={() => {
-            if (android) return android.checkForUpdates();
             if (!navigator.onLine) return setOffline(true);
             setOffline(false);
+            if (isAndroidApp) return android?.checkForUpdates();
             void forceUpdate();
           }}
         >
-          {android ? t.androidCheckUpdate : t.updateGo}
+          {isAndroidApp ? t.androidCheckUpdate : t.updateGo}
         </Button>
       </Card>
       <Card title="Оформление">
@@ -55,11 +68,10 @@ export default function AboutPage() {
           Подтверждённый адрес карточки указан рядом с пищевой ценностью.
         </p>
       </Card>
-      {!android && (
+      {installHint && (
         <details className={styles.details}>
           <summary>{t.install}</summary>
-          <p>{t.iphone}</p>
-          <p>{t.android}</p>
+          <p>{installHint}</p>
         </details>
       )}
     </Page>

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { repos } from '../../db/repos';
 import { SETTINGS } from '../../db/settingsKeys';
 import { ru } from '../../i18n/ru';
-import { android } from '../../services/android';
+import { android, isAndroidApp } from '../../services/android';
 import { buildRemindersIcs, shareOrDownload } from '../../services/ics';
 import { toast } from '../../state/ui';
 import { Button, Card, Notice, OptionList, Switch } from '../../ui/kit';
@@ -74,6 +74,7 @@ export default function RemindersPage() {
   );
   const badgeSupported =
     typeof (navigator as Navigator & { setAppBadge?: unknown }).setAppBadge === 'function';
+  const canNotify = isAndroidApp || 'Notification' in window;
 
   return (
     <Page title={t.title}>
@@ -98,45 +99,52 @@ export default function RemindersPage() {
             if (saved !== 'cancelled') toast({ text: t.downloaded });
           }}
         >
-          {t.download}
+          {t.saveCalendar}
         </Button>
       </Card>
       <Card title={t.notifyTitle}>
-        <Switch
-          label={t.notify}
-          hint={android ? t.androidNotifyHint : t.notifyHint}
-          checked={s.notify}
-          onChange={async (v) => {
-            if (v && android) android.allowNotifications();
-            if (
-              v &&
-              !android &&
-              'Notification' in window &&
-              Notification.permission !== 'granted'
-            ) {
-              const p = await Notification.requestPermission();
-              if (p !== 'granted') {
-                setDenied(true);
-                return;
+        {canNotify ? (
+          <Switch
+            label={t.notify}
+            hint={isAndroidApp ? t.androidNotifyHint : t.notifyHint}
+            checked={s.notify}
+            onChange={async (v) => {
+              if (v && android) android.allowNotifications();
+              if (
+                v &&
+                !isAndroidApp &&
+                'Notification' in window &&
+                Notification.permission !== 'granted'
+              ) {
+                const p = await Notification.requestPermission();
+                if (p !== 'granted') {
+                  setDenied(p === 'denied');
+                  return;
+                }
               }
-            }
-            set('notifyWhileOpen', v);
-          }}
-        />
+              setDenied(false);
+              set('notifyWhileOpen', v);
+            }}
+          />
+        ) : (
+          <p className={styles.muted}>{t.notifyUnavailable}</p>
+        )}
         {denied && <Notice>{t.notifyDenied}</Notice>}
       </Card>
-      <Card title={t.badgeTitle}>
-        {!badgeSupported && <p className={styles.muted}>{t.badgeUnsupported}</p>}
-        <OptionList
-          label={t.badgeTitle}
-          value={s.badge}
-          onChange={(v) => set('badgeMode', v)}
-          options={(['none', 'protein', 'weigh'] as const).map((v) => ({
-            value: v,
-            title: t.badge[v],
-          }))}
-        />
-      </Card>
+      {!isAndroidApp && (
+        <Card title={t.badgeTitle}>
+          {!badgeSupported && <p className={styles.muted}>{t.badgeUnsupported}</p>}
+          <OptionList
+            label={t.badgeTitle}
+            value={s.badge}
+            onChange={(v) => set('badgeMode', v)}
+            options={(['none', 'protein', 'weigh'] as const).map((v) => ({
+              value: v,
+              title: t.badge[v],
+            }))}
+          />
+        </Card>
+      )}
       <Card title={t.celebrate}>
         <Switch label={t.confetti} checked={s.confetti} onChange={(v) => set('confetti', v)} />
         <Switch label={t.vibrate} checked={s.vibrate} onChange={(v) => set('vibrate', v)} />

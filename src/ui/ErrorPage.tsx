@@ -2,6 +2,7 @@ import { Link, useRouteError } from 'react-router';
 import { ru } from '../i18n/ru';
 import { forceUpdate } from '../pwa/forceUpdate';
 import { reportError } from '../services/errorReport';
+import { isAndroidApp } from '../services/android';
 import styles from './ErrorPage.module.css';
 
 const t = ru.errorPage;
@@ -26,9 +27,11 @@ export function ErrorPage() {
         <Link to="/" className={styles.primary} reloadDocument>
           {t.home}
         </Link>
-        <button type="button" className={styles.secondary} onClick={() => void forceUpdate()}>
-          {t.update}
-        </button>
+        {!isAndroidApp && (
+          <button type="button" className={styles.secondary} onClick={() => void forceUpdate()}>
+            {t.update}
+          </button>
+        )}
       </div>
     </main>
   );

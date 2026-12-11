@@ -394,9 +394,11 @@ describe('change password', () => {
 });
 
 describe('storage screen', () => {
-  it('tells that the cloud copy is on for the signed-in account', async () => {
+  it('distinguishes signing in from completing a cloud copy', async () => {
     await registerAccount(repos, 'ivan', PW);
     await renderApp('/more/storage');
+    expect(await screen.findByText(ru.storage.cloudPending)).toBeVisible();
+    await repos.settings.set(ACCOUNT.lastSync, '2026-12-11T12:00:00Z');
     expect(await screen.findByText(ru.storage.cloudOn('ivan'))).toBeVisible();
   });
 });

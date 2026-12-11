@@ -335,7 +335,7 @@ public final class MainActivity extends Activity {
         }
         if (code == INSTALL_PERMISSION) {
             if (getPackageManager().canRequestPackageInstalls()) install();
-            else setUpdateStatus("Разрешите установку в настройках Android и попробуйте снова.");
+            else setUpdateStatus("Разрешите CaloriQ устанавливать обновления в настройках телефона.");
         }
     }
 
@@ -477,7 +477,7 @@ public final class MainActivity extends Activity {
                     updating = false;
                     if (isFinishing() || isDestroyed()) return;
                     updateDialog.setDownloadInProgress(false);
-                    setUpdateStatus("Подтвердите установку в Android.");
+                    setUpdateStatus("Подтвердите установку в системном окне.");
                     install();
                 });
             } catch (Exception ignored) {

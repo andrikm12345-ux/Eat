@@ -49,8 +49,11 @@ describe('data screen', () => {
     expect(await screen.findByText(/не резервная копия/)).toBeVisible();
   });
 
-  it('storage and about pages render', async () => {
+  it('shows installation instructions for the current browser platform', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone) Safari');
     await renderApp('/more/about');
+    await userEvent.setup().click(await screen.findByText(ru.about.install));
     expect(await screen.findByText(ru.about.iphone)).toBeVisible();
+    expect(screen.queryByText(ru.about.android)).toBeNull();
   });
 });
