@@ -13,6 +13,7 @@ export function useDay(date: LocalDate) {
       repos.profile.get(),
     ]);
     return {
+      date,
       entries,
       goal: goal ?? null,
       meta,

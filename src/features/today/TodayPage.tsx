@@ -33,14 +33,19 @@ export default function TodayPage() {
     <section className={`${pageStyles.page} stagger`} aria-label={ru.pages.today.title}>
       {day && (
         <>
-          <DayHero date={date} entries={day.entries} totals={dayTotals(day.entries)} goal={goal} />
+          <DayHero
+            date={day.date}
+            entries={day.entries}
+            totals={dayTotals(day.entries)}
+            goal={goal}
+          />
           <Banners />
           {day.entries.length === 0 && <StreakRow meta={day.meta} empty showStreak={false} />}
           <Card title={ru.today.flowTitle} tone="food">
-            <DayFlow entries={day.entries} />
+            <DayFlow key={day.date} date={day.date} entries={day.entries} />
           </Card>
-          <MicroDayCard date={date} entries={day.entries} />
-          {goal && date === today && day.entries.length > 0 && (
+          <MicroDayCard date={day.date} entries={day.entries} />
+          {goal && day.date === today && day.entries.length > 0 && (
             <TopUpCard today={today} totals={dayTotals(day.entries)} goal={goal} />
           )}
           <div className={styles.pair}>

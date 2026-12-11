@@ -97,7 +97,8 @@ export function DayHero({
   const today = toLocalDate(now);
   const login = useLiveQuery(() => repos.settings.get<string>(ACCOUNT.login, ''), []);
   const streaks = useLiveQuery(() => loadStreaks(repos, today), [today, entries.length]);
-  const swipe = useSwipe((dir) => setDate(addDays(date, dir)));
+  const stepDate = (direction: 1 | -1) => setDate(addDays(useUi.getState().date, direction));
+  const swipe = useSwipe(stepDate);
 
   const pins = useMemo(() => dayPins(entries), [entries]);
   const nowPos =
@@ -183,7 +184,7 @@ export function DayHero({
           type="button"
           className={styles.arrow}
           aria-label={t.prevDay}
-          onClick={() => setDate(addDays(date, -1))}
+          onClick={() => stepDate(-1)}
         >
           ‹
         </button>
@@ -207,7 +208,7 @@ export function DayHero({
           type="button"
           className={styles.arrow}
           aria-label={t.nextDay}
-          onClick={() => setDate(addDays(date, 1))}
+          onClick={() => stepDate(1)}
         >
           ›
         </button>

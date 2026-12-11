@@ -135,7 +135,27 @@ describe('Today', () => {
     await renderApp('/');
     await screen.findByRole('heading', { name: ru.today.today });
     await user.click(screen.getByRole('button', { name: ru.today.prevDay }));
-    expect(screen.getByRole('heading', { name: ru.today.yesterday })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: ru.today.yesterday })).toBeVisible();
+  });
+
+  it('starts the flow at the beginning when switching between days with entries', async () => {
+    const day = '2026-03-01';
+    const previous = addDays(day, -1);
+    useUi.setState({ date: day });
+    const food = await oats();
+    await logFood(repos, food, 50, { date: day, time: '08:10' });
+    await logFood(repos, food, 50, { date: previous, time: '09:25' });
+    const user = userEvent.setup();
+    await renderApp('/');
+    const flow = await screen.findByTestId('day-flow');
+    await within(flow).findByText('08:10');
+    flow.scrollTop = 100;
+    await user.click(screen.getByRole('button', { name: ru.today.prevDay }));
+    await screen.findByText('09:25');
+    const nextFlow = screen.getByTestId('day-flow');
+    expect(nextFlow).not.toBe(flow);
+    expect(nextFlow.scrollTop).toBe(0);
+    expect(within(nextFlow).queryByText('08:10')).toBeNull();
   });
 });
 

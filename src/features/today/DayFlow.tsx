@@ -5,7 +5,7 @@ import { amountLabel } from '../../services/portions';
 import { entryTitle, groupStacks, minutesToTime, timeToMinutes } from '../../domain/day';
 import { formatGrams, formatKcal } from '../../domain/format';
 import { sumNutrients } from '../../domain/nutrients';
-import type { Entry } from '../../domain/types';
+import type { Entry, LocalDate } from '../../domain/types';
 import { ru } from '../../i18n/ru';
 import { useUi } from '../../state/ui';
 import { useSwipe } from '../../ui/useSwipe';
@@ -21,7 +21,7 @@ const DAY_END = 24 * 60 - 1;
 const macroLine = (n: Entry['totals']) =>
   `Б ${formatGrams(n.protein)} · Ж ${formatGrams(n.fat)} · У ${formatGrams(n.carbs)}`;
 
-export function DayFlow({ entries }: { entries: Entry[] }) {
+export function DayFlow({ date, entries }: { date: LocalDate; entries: Entry[] }) {
   const [menu, setMenu] = useState<Entry | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const openAdd = useUi((s) => s.openAdd);
@@ -34,7 +34,6 @@ export function DayFlow({ entries }: { entries: Entry[] }) {
     stacks[0] ? timeToMinutes((stacks[0][0] as Entry).time) - 30 : DAY_START,
   );
   // "Now" in minutes, on today's flow only: a "+" in the gap that contains it adds at this time.
-  const date = useUi((s) => s.date);
   const now = new Date();
   const nowMin = date === toLocalDate(now) ? now.getHours() * 60 + now.getMinutes() : null;
   const gap = (from: number, to: number, key: string) => {
@@ -127,13 +126,18 @@ export function DayFlow({ entries }: { entries: Entry[] }) {
     const el = scroller.current;
     if (el) el.scrollTop = today ? el.scrollHeight : 0;
   }, [today, date]);
-  // A newly added entry is brought into view if it is not.
+  // Follow a new entry within the flow without scrolling its parent page.
   const freshId = list.find((e) => isFresh(e.id))?.id;
   useEffect(() => {
-    if (!freshId) return;
-    scroller.current
-      ?.querySelector(`[data-entry="${freshId}"], [data-row="${freshId}"]`)
-      ?.scrollIntoView?.({ block: 'nearest' });
+    const el = scroller.current;
+    if (!freshId || !el) return;
+    const row = el.querySelector(`[data-entry="${freshId}"], [data-row="${freshId}"]`);
+    if (!row) return;
+    const bounds = row.getBoundingClientRect();
+    const top = el.getBoundingClientRect().top + el.clientTop;
+    const bottom = top + el.clientHeight;
+    if (bounds.top < top) el.scrollTop += bounds.top - top;
+    else if (bounds.bottom > bottom) el.scrollTop += bounds.bottom - bottom;
   }, [freshId]);
 
   return (
