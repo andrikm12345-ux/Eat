@@ -304,7 +304,6 @@ export const ru = {
       profile: 'Профиль и цели',
       wizard: 'Мастер цели',
       foods: 'Мои продукты',
-      planner: 'План питания',
       recipes: 'Рецепты',
       cook: 'Что приготовить',
       templates: 'Шаблоны',

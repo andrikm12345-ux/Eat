@@ -10,7 +10,7 @@ import { ru } from '../../i18n/ru';
 import { ACCOUNT } from '../../services/account';
 import { loadStreaks } from '../../services/gamification';
 import { toast, useUi } from '../../state/ui';
-import { motionEnabled } from '../../ui/motion';
+import { motionEnabled, useCountUp } from '../../ui/motion';
 import { FriendsShortcut } from '../friends/FriendsShortcut';
 import { dayTitle } from './dayTitle';
 import { useSwipe } from './useDaySwipe';
@@ -105,6 +105,11 @@ export function DayHero({
 
   const left = goal ? goal.kcal - totals.kcal : null;
   const over = left !== null && left < 0;
+  const kcalShown = useCountUp(totals.kcal, 340);
+  const leftShown = useCountUp(left ?? 0, 340);
+  const proteinShown = useCountUp(totals.protein, 340);
+  const fatShown = useCountUp(totals.fat, 340);
+  const carbsShown = useCountUp(totals.carbs, 340);
   const status =
     entries.length === 0
       ? date >= today
@@ -132,11 +137,21 @@ export function DayHero({
       ),
     );
 
-  const macro = (label: string, value: number, of: number | undefined, color: string) => {
+  const macro = (
+    label: string,
+    value: number,
+    animated: number,
+    of: number | undefined,
+    color: string,
+  ) => {
     const isOver = !!of && value > of;
     return (
       <div className={styles.macro}>
-        <b className={isOver ? styles.overText : ''}>{formatKcal(value)}</b>
+        <b className={isOver ? styles.overText : ''}>
+          <span key={value} className={styles.metricChange}>
+            {formatKcal(animated)}
+          </span>
+        </b>
         <span className={styles.muted}>{of ? t.macroFrom(formatGrams(of)) : ru.units.g}</span>
         <em style={{ color: isOver ? undefined : color }} className={isOver ? styles.overText : ''}>
           {label}
@@ -146,7 +161,7 @@ export function DayHero({
   };
 
   return (
-    <SkyHeader label={t.flowTitle}>
+    <SkyHeader label={t.flowTitle} atmosphere>
       <div className={styles.top}>
         <div className={styles.avatar} aria-hidden="true">
           {name ? name.charAt(0) : 'C'}
@@ -172,7 +187,7 @@ export function DayHero({
         >
           ‹
         </button>
-        <div className={styles.dateText}>
+        <div key={date} className={`${styles.dateText} ${styles.dateChange}`}>
           <h1 className={styles.srOnly}>{dayTitle(date)}</h1>
           {date === today ? (
             <span>{formatDateRu(date, 'd MMMM, EEEE')}</span>
@@ -199,27 +214,43 @@ export function DayHero({
       </div>
 
       <p className={styles.kcal}>
-        <b>{formatKcal(totals.kcal)}</b> <span className={styles.muted}>{h.kcalOf}</span>{' '}
-        <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
+        <b>
+          <span key={totals.kcal} className={styles.metricChange}>
+            {formatKcal(kcalShown)}
+          </span>
+        </b>{' '}
+        <span className={styles.muted}>{h.kcalOf}</span> <b>{goal ? formatKcal(goal.kcal) : '—'}</b>{' '}
         <span className={styles.muted}>{ru.units.kcal}</span>
         {left !== null && (
           <span className={`${styles.remain} ${over ? styles.overText : ''}`}>
-            {over ? h.over(formatKcal(-left)) : h.left(formatKcal(left))}
+            {over
+              ? h.over(formatKcal(Math.abs(leftShown)))
+              : h.left(formatKcal(Math.max(0, leftShown)))}
           </span>
         )}
       </p>
       {!!goal?.kcal && (
-        <progress
+        <div
           className={styles.energy}
+          role="progressbar"
           aria-label="Калории за день"
-          value={Math.min(totals.kcal, goal.kcal)}
-          max={goal.kcal}
-        />
+          aria-valuemin={0}
+          aria-valuenow={Math.min(totals.kcal, goal.kcal)}
+          aria-valuemax={goal.kcal}
+        >
+          <span style={{ transform: `scaleX(${Math.min(1, totals.kcal / goal.kcal)})` }} />
+        </div>
       )}
       <div className={styles.macros}>
-        {macro(ru.foods.protein, totals.protein, goal?.protein, 'var(--hero-protein)')}
-        {macro(ru.foods.fat, totals.fat, goal?.fat, 'var(--hero-fat)')}
-        {macro(ru.foods.carbs, totals.carbs, goal?.carbs, 'var(--hero-carbs)')}
+        {macro(
+          ru.foods.protein,
+          totals.protein,
+          proteinShown,
+          goal?.protein,
+          'var(--hero-protein)',
+        )}
+        {macro(ru.foods.fat, totals.fat, fatShown, goal?.fat, 'var(--hero-fat)')}
+        {macro(ru.foods.carbs, totals.carbs, carbsShown, goal?.carbs, 'var(--hero-carbs)')}
       </div>
       {(goal?.fiber || (totals.fiber ?? 0) > 0) && (
         <p className={styles.fiber}>

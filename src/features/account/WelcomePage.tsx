@@ -26,9 +26,13 @@ export default function WelcomePage() {
   return (
     <div className={styles.wrap}>
       <SkyHeader className={styles.welcomeSky}>
-        <span className={styles.welcomeLogo} aria-hidden="true">
-          🥗
-        </span>
+        <img
+          className={styles.welcomeLogo}
+          src="/icons/caloriq.svg"
+          width="64"
+          height="64"
+          alt=""
+        />
         <h1 className={styles.title}>{t.title}</h1>
         <p className={styles.stepHint}>{t.tagline}</p>
       </SkyHeader>

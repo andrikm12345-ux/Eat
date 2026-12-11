@@ -82,7 +82,7 @@ export function AppShell() {
         next.delete('action');
         return next;
       },
-      { replace: true },
+      { replace: true, preventScrollReset: true },
     );
   }, [setParams]);
 

@@ -1,4 +1,5 @@
 import Dexie from 'dexie';
+import { sameCatalogProduct } from '../domain/foodDuplicates';
 import { goalFor } from '../domain/goals';
 import { sumNutrients } from '../domain/nutrients';
 import { normalizeSearch } from '../domain/text';
@@ -99,6 +100,41 @@ export function makeRepos(db: AppDB) {
 
     foods: {
       ...foods,
+      async list(opts?: { includeMerged?: boolean }) {
+        const rows = await foods.list();
+        return opts?.includeMerged ? rows : rows.filter((row) => !row.mergedIntoId);
+      },
+      /** Archives the duplicate without invalidating references in recipes, templates or history. */
+      async mergeDuplicate(primaryId: string, duplicateId: string) {
+        if (primaryId === duplicateId) return false;
+        return db.transaction('rw', db.foods, async () => {
+          const [primary, duplicate] = await Promise.all([
+            foods.get(primaryId),
+            foods.get(duplicateId),
+          ]);
+          if (
+            !primary ||
+            !duplicate ||
+            primary.mergedIntoId ||
+            duplicate.mergedIntoId ||
+            !sameCatalogProduct(primary, duplicate)
+          )
+            return false;
+          await foods.update(primaryId, {
+            category: primary.category || duplicate.category,
+            favorite: primary.favorite || duplicate.favorite,
+            nutritionEvidence: primary.nutritionEvidence ?? duplicate.nutritionEvidence,
+          });
+          await foods.update(duplicateId, { mergedIntoId: primaryId });
+          return true;
+        });
+      },
+      async restoreDuplicate(id: string) {
+        await db.transaction('rw', db.foods, async () => {
+          const food = await foods.get(id);
+          if (food?.mergedIntoId) await foods.update(id, { mergedIntoId: undefined });
+        });
+      },
       /** Creates a food with a normalized `searchKey` and zeroed usage stats. */
       async add(
         data: Omit<NewRecord<Food>, 'searchKey' | 'useCount'> & { useCount?: number },
@@ -118,7 +154,7 @@ export function makeRepos(db: AppDB) {
         return foods.update(id, { ...patch, searchKey: foodSearchKey(name, brand) });
       },
       async byBarcode(barcode: string): Promise<Food | undefined> {
-        return (await foods.where('barcode', barcode))[0];
+        return (await foods.where('barcode', barcode)).find((food) => !food.mergedIntoId);
       },
       /** Registers a use: bumps counter, remembers time and grams. */
       async markUsed(id: string, grams: number): Promise<void> {

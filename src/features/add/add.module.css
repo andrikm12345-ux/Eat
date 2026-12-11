@@ -243,25 +243,6 @@
   color: var(--text-muted);
 }
 
-.catalogCard {
-  padding-bottom: var(--sp-3);
-}
-.catalogCard + .catalogCard {
-  border-top: 1px solid var(--border);
-}
-.catalogRow {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.catalogControls {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--sp-1);
-  padding: 0 var(--sp-3);
-}
-
 .describe {
   display: block;
   margin-top: var(--sp-1);
@@ -277,66 +258,6 @@
   min-height: 44px;
   align-content: center;
   cursor: pointer;
-}
-
-.foodCompact {
-  display: grid;
-  gap: var(--sp-1);
-  padding: var(--sp-3);
-  min-width: 0;
-}
-.foodCompact + .foodCompact {
-  border-top: 1px solid var(--border);
-}
-.foodCompact small {
-  color: var(--text-muted);
-  overflow-wrap: anywhere;
-}
-.foodName {
-  color: var(--text);
-  font-weight: 720;
-  overflow-wrap: anywhere;
-}
-.foodTools {
-  display: grid;
-  grid-template-columns: 44px minmax(86px, 114px) 44px;
-  gap: var(--sp-1);
-  align-items: center;
-}
-.foodCount {
-  min-width: 0;
-}
-.foodCount label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-  overflow: hidden;
-}
-.foodTools > button {
-  padding-inline: 0;
-}
-.foodCompact summary,
-.catalogBasket summary {
-  min-height: 44px;
-  align-content: center;
-  cursor: pointer;
-}
-.catalogBasket {
-  position: sticky;
-  top: calc(var(--safe-top) + var(--backbar-height));
-  z-index: 5;
-  padding: var(--sp-3);
-  border: 1px solid var(--border);
-  border-radius: var(--r-card);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.catalogBasket:has(details[open]) {
-  position: static;
-}
-:global(html[data-kbd='1']) .catalogBasket {
-  position: static;
 }
 
 .toolbar {

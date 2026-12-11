@@ -1,0 +1,177 @@
+.search {
+  margin-bottom: var(--sp-3);
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  margin-block: var(--sp-2);
+}
+.controls > button {
+  min-height: var(--hit);
+  padding: 0 var(--sp-2);
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--surface);
+  font-size: var(--fs-6);
+  cursor: pointer;
+}
+.controls > button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: var(--fw-semibold);
+}
+.searchActions,
+.quantityRow,
+.archived,
+.dockRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.searchActions {
+  flex-wrap: wrap;
+}
+.searchActions summary,
+.management summary {
+  align-content: center;
+  cursor: pointer;
+  min-height: var(--hit);
+}
+.management {
+  padding: var(--sp-1) var(--sp-3);
+  background: var(--surface);
+  border-radius: var(--r-field);
+  margin-bottom: var(--sp-2);
+}
+.foods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+.product {
+  padding: 2px var(--sp-3) var(--sp-2);
+  min-width: 0;
+}
+.product + .product {
+  border-top: 1px solid var(--border);
+}
+.nameRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--hit);
+  align-items: center;
+}
+.name {
+  display: flex;
+  align-items: center;
+  min-height: var(--hit);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.more {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.nutrients,
+.origin {
+  font-size: var(--fs-6);
+  color: var(--text-muted);
+}
+.origin {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stepper {
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--hit) minmax(64px, 84px) var(--hit);
+  gap: 2px;
+}
+.stepper > button {
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-field);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: var(--fs-3);
+  cursor: pointer;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.stepper > button:active {
+  transform: scale(0.9);
+}
+.stepper > button:disabled {
+  opacity: 0.45;
+}
+.stepper label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.stepper :global(input) {
+  min-height: var(--hit);
+  padding-inline: 6px;
+  text-align: center;
+}
+.actionMenu {
+  display: grid;
+  gap: var(--sp-2);
+}
+.dock {
+  position: fixed;
+  z-index: 19;
+  inset-inline: max(var(--page-gutter), var(--safe-left)) max(var(--page-gutter), var(--safe-right));
+  bottom: calc(var(--nav-height) + var(--safe-bottom) + 4px);
+  max-width: 608px;
+  margin-inline: auto;
+  padding: var(--sp-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-2);
+  animation: dock-in var(--dur-2) var(--ease-out);
+}
+.dockDetails {
+  border: 0;
+  background: transparent;
+  min-height: var(--hit);
+  font-size: var(--fs-6);
+  text-align: left;
+  padding: 0 var(--sp-1);
+  cursor: pointer;
+}
+.dockDetails > small {
+  display: block;
+  color: var(--text-muted);
+}
+.dockRow > button:last-child {
+  padding-inline: var(--sp-2);
+  font-size: var(--fs-6);
+}
+@keyframes dock-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+:global(html[data-kbd='1']) .dock,
+:global(html[data-kbd='1']) .dockSpacer {
+  display: none;
+}

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { useCelebrate } from '../state/celebrate';
 
-const TOKENS = ['--green-600', '--green-300', '--macro-carbs', '--macro-fat', '--kind-strength'];
+const TOKENS = ['--accent', '--accent-2', '--macro-carbs', '--macro-fat', '--kind-strength'];
 
 /** Concrete colours of the current theme (a canvas cannot use var()). */
 const palette = () => {

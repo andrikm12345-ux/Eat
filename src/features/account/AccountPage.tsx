@@ -282,6 +282,13 @@ export default function AccountPage() {
           </>
         ) : (
           <>
+            <img
+              className={styles.brand}
+              src="/icons/caloriq.svg"
+              alt="CaloriQ"
+              width={64}
+              height={64}
+            />
             <Notice tone="info">{mode === 'reset' ? t.resetHint : t.intro}</Notice>
             {mode !== 'reset' && (
               <Segmented

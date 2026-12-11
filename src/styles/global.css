@@ -5,9 +5,19 @@
 }
 
 html,
-body,
-#root {
+body {
   height: 100%;
+}
+#root {
+  min-height: 100%;
+}
+
+html {
+  scroll-padding-top: calc(var(--safe-top) + var(--backbar-height) + var(--sp-2));
+  scroll-padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + var(--sp-2));
+}
+html[data-kbd='1'] {
+  scroll-padding-bottom: calc(var(--keyboard-inset, 0px) + var(--sp-2));
 }
 
 body {
@@ -261,13 +271,13 @@ html[data-kbd='1'] {
 [data-sky] {
   --sky-mix: #ffffff;
   --sky-strength: 30%;
-  --hero-text: #172821;
-  --hero-muted: #344843;
+  --hero-text: #17213b;
+  --hero-muted: #35425a;
   --hero-line: rgb(23 40 33 / 0.24);
   --hero-protein: #185448;
   --hero-fat: #62440a;
   --hero-carbs: #294b8d;
-  --hero-status: #174a39;
+  --hero-status: #344a9b;
   --hero-over: #7d3618;
   --hero-chip: rgb(255 255 255 / 0.48);
   --sky-a: color-mix(in srgb, var(--sky-top), var(--sky-mix) var(--sky-strength));

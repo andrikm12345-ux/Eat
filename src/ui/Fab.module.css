@@ -6,8 +6,8 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: var(--accent);
-  color: var(--sky-accent-ink);
+  background: var(--btn-main);
+  color: var(--btn-main-ink);
   box-shadow: var(--shadow-1);
   cursor: pointer;
   animation: fab-in 0.45s var(--ease-spring) both;

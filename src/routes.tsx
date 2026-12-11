@@ -1,16 +1,17 @@
 import type { ComponentType } from 'react';
-import type { RouteObject } from 'react-router';
+import { replace as replaceRoute, type RouteObject } from 'react-router';
 import { AppShell } from './ui/AppShell';
 import { ErrorPage } from './ui/ErrorPage';
 import TodayPage from './features/today/TodayPage';
 import { loadScreen } from './pwa/staleChunk';
+import { RouteScroll } from './ui/RouteScroll';
 
 // "Today" is eager so the home screen paints instantly; other tabs are lazy chunks.
 const lazyPage = (load: () => Promise<{ default: ComponentType }>) => async () => ({
   Component: (await loadScreen(load)).default,
 });
 
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   {
     path: '/wizard',
     errorElement: <ErrorPage />,
@@ -58,7 +59,7 @@ export const routes: RouteObject[] = [
       { path: 'add/barcode', lazy: lazyPage(() => import('./features/barcode/BarcodePage')) },
       { path: 'review', lazy: lazyPage(() => import('./features/review/ReviewPage')) },
       { path: 'add/repeat', lazy: lazyPage(() => import('./features/add/RepeatPage')) },
-      { path: 'planner', lazy: lazyPage(() => import('./features/planner/PlannerPage')) },
+      { path: 'planner', loader: () => replaceRoute('/cook') },
       { path: 'foods', lazy: lazyPage(() => import('./features/foods/FoodsPage')) },
       { path: 'foods/new', lazy: lazyPage(() => import('./features/foods/FoodEditPage')) },
       { path: 'foods/:id/edit', lazy: lazyPage(() => import('./features/foods/FoodEditPage')) },
@@ -117,3 +118,5 @@ export const routes: RouteObject[] = [
     ],
   },
 ];
+
+export const routes: RouteObject[] = [{ Component: RouteScroll, children: screens }];

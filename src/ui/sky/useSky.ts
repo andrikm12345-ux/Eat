@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { skyAt } from '../../features/today/scene';
+import { seasonOf, skyAt } from '../../features/today/scene';
 import { useEffect, useState } from 'react';
 
 /** The clock, refreshed every minute: the "now" mark follows it. */
@@ -25,7 +25,12 @@ export function useSky() {
     '--sky-mid': sky.mid,
     '--sky-bottom': sky.bottom,
   } as CSSProperties;
-  return { sky, style, tone: sky.dark ? 'dark' : 'light' } as const;
+  return {
+    sky,
+    style,
+    season: seasonOf(now.getMonth()),
+    tone: sky.dark ? 'dark' : 'light',
+  } as const;
 }
 
 export function useTopColor(color: string) {

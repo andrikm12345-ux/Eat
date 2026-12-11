@@ -1,5 +1,6 @@
 .sky {
   position: relative;
+  isolation: isolate;
   margin: calc(-1 * (var(--page-gutter) + var(--safe-top)))
     calc(-1 * (var(--page-gutter) + var(--safe-right))) var(--sp-4)
     calc(-1 * (var(--page-gutter) + var(--safe-left)));

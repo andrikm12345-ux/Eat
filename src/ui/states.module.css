@@ -27,13 +27,13 @@
 }
 .ring {
   fill: none;
-  stroke: var(--green-300);
+  stroke: var(--accent-2);
   stroke-width: 1.5;
   stroke-dasharray: 3 7;
   stroke-linecap: round;
 }
 .dot {
-  fill: var(--green-300);
+  fill: var(--accent-2);
 }
 .dotSoft {
   fill: var(--accent-soft);
@@ -54,8 +54,8 @@
   height: 64px;
   margin: -32px 0 0 -32px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #e2f9cc, var(--sky-accent) 55%, #7fc957);
-  color: var(--sky-accent-ink);
+  background: var(--btn-main);
+  color: var(--btn-main-ink);
   box-shadow: 0 8px 20px var(--btn-main-glow);
   animation: pop var(--dur-3) var(--ease-spring);
 }

@@ -24,10 +24,10 @@ const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 /** A number that glides to its new value instead of jumping. */
 export function useCountUp(target: number, ms = 700): number {
   const enabled = motionEnabled();
-  const [value, setValue] = useState(enabled ? 0 : target);
+  const [value, setValue] = useState(target);
   const from = useRef(value);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || from.current === target) return;
     const start = performance.now();
     const v0 = from.current;
     let id = 0;

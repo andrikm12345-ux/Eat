@@ -1,0 +1,85 @@
+.stars,
+.season {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+.stars {
+  transition: opacity 1s ease;
+}
+.stars i,
+.season i {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #fff;
+}
+.stars i {
+  top: var(--rest-top);
+  width: calc(var(--size) * 0.55);
+  height: calc(var(--size) * 0.55);
+  opacity: 0.4;
+  animation: twinkle ease-in-out infinite alternate;
+}
+.season i {
+  top: -8px;
+  opacity: 0;
+  animation: fall linear infinite;
+}
+.winter i {
+  background: #fff;
+}
+.spring i {
+  background: #ed9db8;
+  border-radius: 70% 35% 65% 25%;
+}
+.autumn i {
+  background: #bd7852;
+  border-radius: 80% 25%;
+}
+.summer {
+  background: radial-gradient(ellipse at 12% 95%, rgb(255 232 185 / 0.24), transparent 54%);
+}
+.fireflies {
+  background: none;
+}
+.fireflies i {
+  top: var(--rest-top);
+  background: #eaf3bb;
+  box-shadow: 0 0 8px 1px rgb(235 235 153 / 0.42);
+  animation-name: twinkle;
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.12;
+  }
+  to {
+    opacity: 0.62;
+  }
+}
+@keyframes fall {
+  7% {
+    opacity: 0.48;
+  }
+  84% {
+    opacity: 0.34;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--drift), 600px, 0) rotate(240deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stars i,
+  .season i {
+    top: var(--rest-top);
+    animation: none;
+    opacity: 0.33;
+  }
+  .stars {
+    transition: none;
+  }
+}

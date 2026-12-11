@@ -23,7 +23,7 @@ describe('Confetti', () => {
     const get = vi
       .spyOn(HTMLCanvasElement.prototype, 'getContext')
       .mockReturnValue(ctx as unknown as CanvasRenderingContext2D);
-    document.documentElement.style.setProperty('--green-600', '#1f7266');
+    document.documentElement.style.setProperty('--accent', '#1f7266');
     let frame = 0;
     const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
       frame += 1;

@@ -22,10 +22,7 @@ export function Page({
   const main = MAIN_TABS.has(useLocation().pathname);
   usePageTitle(main ? '' : title);
   return (
-    <section
-      className={`${styles.page} ${main ? styles.skyPage : ''} stagger`}
-      aria-labelledby="page-title"
-    >
+    <section className={`${styles.page} stagger`} aria-labelledby="page-title">
       {main ? (
         <SkyHeader labelledBy="page-title">
           <h1 id="page-title" className={skyStyles.title}>

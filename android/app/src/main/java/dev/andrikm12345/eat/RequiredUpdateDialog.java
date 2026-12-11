@@ -56,13 +56,13 @@ final class RequiredUpdateDialog extends Dialog {
         update.setText("Обновить");
         update.setTextSize(17);
         update.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        update.setTextColor(0xff152514);
+        update.setTextColor(0xffffffff);
         update.setMinHeight(dp(52));
         update.setPadding(dp(14), dp(10), dp(14), dp(10));
         update.setStateListAnimator(null);
         update.setBackgroundTintList(null);
         update.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(0x290b2910), rounded(0xffa6d972, 16),
+                ColorStateList.valueOf(0x2917213b), rounded(0xff4659ad, 16),
                 rounded(Color.WHITE, 16)));
         update.setOnClickListener(view -> startUpdate.run());
         add(panel, update, 22);

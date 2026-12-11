@@ -12,8 +12,6 @@
   color: var(--hero-text);
   box-shadow: var(--shadow-1);
   transition: background 1s linear;
-  /* The page below already pads for the safe area; don't count it twice. */
-  margin-bottom: calc(-1 * var(--safe-top));
 }
 /* Inside a padded screen (account, admin): reaches the edges and the top anyway. */
 .bleed {

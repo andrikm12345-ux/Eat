@@ -33,7 +33,7 @@ export function ShareItemButton({ source }: { source: ShareSource }) {
   );
 }
 
-function ShareItemSheet({ source, close }: { source: ShareSource; close: () => void }) {
+export function ShareItemSheet({ source, close }: { source: ShareSource; close: () => void }) {
   const { session, data, error } = useFriendsFeed();
   const [recipient, setRecipient] = useState('');
   const [busy, setBusy] = useState(false);

@@ -30,11 +30,7 @@ export default function TodayPage() {
   // In 'half'/'full' modes workout calories are added to that day's goal.
   const goal = day?.goal ? { ...day.goal, kcal: day.goal.kcal + bonus } : null;
   return (
-    <section
-      className={`${pageStyles.page} stagger`}
-      style={{ paddingTop: '0' }}
-      aria-label={ru.pages.today.title}
-    >
+    <section className={`${pageStyles.page} stagger`} aria-label={ru.pages.today.title}>
       {day && (
         <>
           <DayHero date={date} entries={day.entries} totals={dayTotals(day.entries)} goal={goal} />

@@ -1,5 +1,5 @@
 .main {
-  min-height: 100%;
+  min-height: 100dvh;
   min-width: 0;
   --chrome-bottom: var(--safe-bottom);
   padding-bottom: calc(var(--chrome-bottom) + var(--keyboard-inset, 0px));

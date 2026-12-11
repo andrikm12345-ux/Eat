@@ -93,6 +93,8 @@ export type EntryQuantity = {
 };
 
 export type Food = BaseRecord & {
+  /** A duplicate hidden from catalog searches. Its ID and nutrition stay available to references. */
+  mergedIntoId?: string;
   nutritionEvidence?: NutritionEvidence;
   id: string;
   name: string;

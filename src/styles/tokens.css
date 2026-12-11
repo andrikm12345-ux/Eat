@@ -5,15 +5,6 @@
 :root {
   color-scheme: light dark;
 
-  /* ---- brand green (the accent is step 600) ---- */
-  --green-50: #e8f3f0;
-  --green-100: #d3eae4;
-  --green-300: #7dbfb1;
-  --green-500: #2a8577;
-  --green-600: #276146;
-  --green-700: #185a51;
-  --green-800: #124840;
-
   /* ---- surfaces and text (light) ---- */
   --bg: #f4f6f3;
   --surface: #ffffff;
@@ -34,14 +25,14 @@
   --glass-solid: rgb(255 255 255 / 0.96);
 
   /* ---- accent ---- */
-  --accent: var(--green-600);
-  --accent-2: var(--green-500);
-  --accent-soft: var(--green-100);
-  --accent-wash: var(--green-50);
+  --accent: #4659ad;
+  --accent-2: #7775cf;
+  --accent-soft: #dfe7fa;
+  --accent-wash: #eff2fb;
   --accent-contrast: #ffffff;
   /* White text needs >= 4.5:1 on every point of the gradient, so it only gets darker. */
-  --accent-grad: var(--accent);
-  --glow: rgb(31 114 102 / 0.28);
+  --accent-grad: linear-gradient(135deg, #4562b5, #6353af);
+  --glow: rgb(70 89 173 / 0.25);
 
   /* ---- status ---- */
   --success: #2a7a4b;
@@ -94,14 +85,14 @@
   --chip-on-tone: rgb(255 255 255 / 0.85);
   --water: #3d97f0;
   --sky-accent: var(--accent);
-  --btn-main: var(--accent);
-  --btn-main-ink: var(--accent-contrast);
-  --btn-main-glow: rgb(90 150 50 / 0.3);
+  --btn-main: var(--accent-grad);
+  --btn-main-ink: #ffffff;
+  --btn-main-glow: rgb(69 98 181 / 0.24);
   --btn-soft: #ffffff;
   --field-bg: #ffffff;
   --field-shadow: 0 2px 8px rgb(60 40 20 / 0.06);
-  --picked: #5cb83f;
-  --picked-soft: #ecf9e1;
+  --picked: #4659ad;
+  --picked-soft: #edf1fc;
   --sky-accent-ink: var(--accent-contrast);
 
   /* ---- shadows: two soft steps ---- */
@@ -175,14 +166,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --green-50: #17302b;
-    --green-100: #1d3a35;
-    --green-300: #3f8f82;
-    --green-500: #4aa898;
-    --green-600: #8ed1ab;
-    --green-700: #8ad6c8;
-    --green-800: #b5e6dc;
-
     --bg: #111513;
     --surface: #1a201d;
     --surface-2: #232b27;
@@ -195,8 +178,13 @@
     --glass: rgb(26 32 29 / 0.82);
     --glass-solid: rgb(26 32 29 / 0.97);
 
-    --accent-contrast: #0b1a17;
-    --glow: rgb(87 191 174 / 0.22);
+    --accent: #bac8ff;
+    --accent-2: #bab1ff;
+    --accent-soft: #303b66;
+    --accent-wash: #222b49;
+    --accent-contrast: #17213b;
+    --accent-grad: linear-gradient(135deg, #4058ad, #5b479f);
+    --glow: rgb(132 148 255 / 0.22);
 
     --success: #7bd49c;
     --success-soft: #1c3a2a;
@@ -239,9 +227,9 @@
     --btn-soft: var(--surface-2);
     --field-bg: var(--surface-2);
     --field-shadow: none;
-    --picked: #8fd16a;
-    --picked-soft: #1f3320;
-    --btn-main-glow: rgb(140 210 100 / 0.18);
+    --picked: #bac8ff;
+    --picked-soft: #303b66;
+    --btn-main-glow: rgb(102 116 217 / 0.22);
     --tone-edge: var(--border);
     --chip-on-tone: rgb(255 255 255 / 0.08);
     --water: #6fb4f7;

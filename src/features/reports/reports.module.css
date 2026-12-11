@@ -44,7 +44,7 @@
   }
 }
 .close {
-  background: linear-gradient(180deg, #d2f6b2, var(--sky-accent));
+  background: linear-gradient(180deg, var(--accent-soft), var(--sky-accent));
 }
 .below {
   background: linear-gradient(180deg, #fff0b8, #ffd76a);
