@@ -34,9 +34,9 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -54,6 +54,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService background = Executors.newSingleThreadExecutor();
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
+    private File cameraFile;
     private PermissionRequest cameraRequest;
     private String exportData;
     private String exportId;
@@ -251,14 +252,24 @@ public final class MainActivity extends Activity {
     }
 
     private void takePhoto() {
-        Uri output = AppFiles.uri(AppFiles.CAMERA);
-        try (FileOutputStream ignored = new FileOutputStream(new File(getCacheDir(), AppFiles.CAMERA))) {
+        try {
+            // WebView reads earlier File objects when analysis starts, after all captures.
+            File cache = getCacheDir();
+            long cutoff = System.currentTimeMillis() - 24L * 60 * 60 * 1000;
+            File[] stale = cache.listFiles(file ->
+                    AppFiles.isCameraFile(file.getName()) && file.lastModified() < cutoff);
+            if (stale != null) for (File file : stale) file.delete();
+            cameraFile = new File(cache, "photo-" + UUID.randomUUID() + ".jpg");
+            if (!cameraFile.createNewFile()) throw new IllegalStateException("Camera output exists");
+            Uri output = AppFiles.uri(cameraFile.getName());
             Intent intent = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
             intent.putExtra(MediaStore.EXTRA_OUTPUT, output);
             intent.setClipData(ClipData.newRawUri("photo", output));
             intent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivityForResult(intent, TAKE_PHOTO);
         } catch (Exception ignored) {
+            if (cameraFile != null) cameraFile.delete();
+            cameraFile = null;
             finishPicker(null);
             message("Не удалось открыть камеру.");
         }
@@ -299,8 +310,17 @@ public final class MainActivity extends Activity {
             }
             finishPicker(files);
         }
-        if (code == TAKE_PHOTO) finishPicker(result == RESULT_OK
-                ? new Uri[]{AppFiles.uri(AppFiles.CAMERA)} : null);
+        if (code == TAKE_PHOTO) {
+            File captured = cameraFile;
+            cameraFile = null;
+            if (result == RESULT_OK && captured != null && captured.length() > 0) {
+                finishPicker(new Uri[]{AppFiles.uri(captured.getName())});
+            } else {
+                if (captured != null) captured.delete();
+                finishPicker(null);
+                if (result == RESULT_OK) message("Камера не сохранила снимок. Сделайте фото ещё раз.");
+            }
+        }
         if (code == CREATE_DOCUMENT) {
             String base64 = exportData;
             String id = exportId;

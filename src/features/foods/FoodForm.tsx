@@ -101,6 +101,7 @@ export function FoodForm({
   const [brand, setBrand] = useState(initial.brand ?? '');
   const [barcode, setBarcode] = useState(initial.barcode ?? '');
   const [mode, setMode] = useState<'100' | 'portion'>(initial.portion ? 'portion' : '100');
+  const [labelPer100, setLabelPer100] = useState(false);
   const [measure, setMeasure] = useState<'g' | 'ml' | 'piece' | 'serving'>(
     initial.portion?.kind ?? 'g',
   );
@@ -177,7 +178,10 @@ export function FoodForm({
   const mass = size !== null && Number.isFinite(size) && size > 0 ? size : undefined;
   const ml = volume !== null && Number.isFinite(volume) && volume > 0 ? volume : undefined;
   const canConvert = mass !== undefined && measure !== 'ml';
-  const normalized = actual ? (canConvert ? per100FromPortion(entered, mass) : undefined) : entered;
+  const normalized =
+    actual && !labelPer100 ? (canConvert ? per100FromPortion(entered, mass) : undefined) : entered;
+  const portionNutrition =
+    actual && labelPer100 && canConvert ? scaleNutrients(entered, mass) : entered;
   const per100g = normalized ?? emptyNutrients();
   const inconsistent = val('kcal') !== null && isKcalInconsistent(entered);
   function switchMode(next: '100' | 'portion') {
@@ -185,7 +189,9 @@ export function FoodForm({
     drafts.current[mode] = n;
     const portionMass =
       mass ?? (next === 'portion' && measure === 'g' && grams && grams > 0 ? grams : undefined);
-    if (portionMass && measure !== 'ml') {
+    if (mode === 'portion' && labelPer100) {
+      setLabelPer100(false);
+    } else if (portionMass && measure !== 'ml') {
       if (!mass) setSize(portionMass);
       const multiplier = next === 'portion' ? portionMass / 100 : 100 / portionMass;
       setN((previous) =>
@@ -209,7 +215,7 @@ export function FoodForm({
     ? {
         kind: measure === 'g' ? 'serving' : measure,
         label: portionLabel,
-        nutrients: entered,
+        nutrients: portionNutrition,
         ...(mass === undefined || measure === 'ml' ? {} : { grams: mass }),
         ...(ml === undefined || measure === 'g' ? {} : { milliliters: ml }),
       }
@@ -230,7 +236,9 @@ export function FoodForm({
   const amountsOk = Object.values(n).every((v) => v == null || (Number.isFinite(v) && v >= 0));
   const kcalOk = amountsOk && kcal >= 0 && (!normalized || normalized.kcal <= 900);
   const macrosOk = !normalized || normalized.protein + normalized.fat + normalized.carbs <= 100.5;
-  const sizeOk = !actual || (measure === 'g' ? !!mass : measure === 'ml' ? !!ml : true);
+  const sizeOk =
+    !actual ||
+    (labelPer100 ? canConvert : measure === 'g' ? !!mass : measure === 'ml' ? !!ml : true);
   const valuesKnown =
     !actual || ['kcal', 'protein', 'fat', 'carbs'].every((key) => val(key) !== null);
   const valid =
@@ -241,7 +249,9 @@ export function FoodForm({
     : !valuesKnown
       ? 'Укажите калории и все три значения БЖУ для порции.'
       : !sizeOk
-        ? 'Укажите размер порции больше нуля.'
+        ? labelPer100
+          ? 'Для пересчёта с этикетки укажите вес порции в граммах.'
+          : 'Укажите размер порции больше нуля.'
         : !kcalOk
           ? t.kcalRange
           : !macrosOk
@@ -256,7 +266,7 @@ export function FoodForm({
     : pieceServing
       ? (pieces ?? 0) * pieceServing.grams
       : (grams ?? 0);
-  const portion = actual ? entered : scaleNutrients(per100g, eatenGrams);
+  const portion = actual ? portionNutrition : scaleNutrients(per100g, eatenGrams);
   const gramsOk = actual
     ? sizeOk
     : pieceServing
@@ -334,7 +344,7 @@ export function FoodForm({
           <p className={styles.portionMacros}>{t.pricePer100(formatRub(per100Price))}</p>
         )}
       </Card>
-      <Card title={actual ? 'КБЖУ всей порции' : t.per100}>
+      <Card title={actual && !labelPer100 ? 'КБЖУ всей порции' : t.per100}>
         {allowPortion && (
           <>
             <Chips
@@ -378,6 +388,18 @@ export function FoodForm({
                     onChange={setVolume}
                   />
                 )}
+                {(measure !== 'ml' || labelPer100) && (
+                  <Switch
+                    label="Цифры с этикетки на 100 г"
+                    checked={labelPer100}
+                    onChange={setLabelPer100}
+                    hint={
+                      labelPer100
+                        ? 'Введите цифры с упаковки. Приложение пересчитает их на указанный вес.'
+                        : 'Поля ниже относятся ко всей порции. Включите переключатель, если цифры указаны на 100 г.'
+                    }
+                  />
+                )}
               </>
             )}
           </>
@@ -399,6 +421,13 @@ export function FoodForm({
           <NumberField label={t.fat} suffix="г" value={val('fat')} onChange={set('fat')} />
           <NumberField label={t.carbs} suffix="г" value={val('carbs')} onChange={set('carbs')} />
         </Row>
+        {actual && labelPer100 && canConvert && valuesKnown && (
+          <p className={styles.portionMacros} aria-live="polite">
+            {formatGrams(mass)} г · {formatKcal(portionNutrition.kcal)} ккал · Б{' '}
+            {formatGrams(portionNutrition.protein)} · Ж {formatGrams(portionNutrition.fat)} · У{' '}
+            {formatGrams(portionNutrition.carbs)}
+          </p>
+        )}
         {inconsistent && !isSupplement && (
           <Notice>{t.inconsistent(formatKcal(atwaterKcal(macros)))}</Notice>
         )}

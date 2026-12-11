@@ -9,14 +9,16 @@ import { renderApp } from '../../test/renderApp';
 // The feature is switched off in the product; these tests run it with the flag on.
 vi.mock('../flags', () => ({ VISION_AI_ENABLED: true }));
 vi.mock('./images', () => ({
-  toImageBlocks: async () => [
-    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: 'QUJD' } },
-  ],
+  toImageBlocks: async (files: File[]) =>
+    files.map((file) => ({
+      type: 'image',
+      source: { type: 'base64', media_type: 'image/jpeg', data: btoa(file.name) },
+    })),
 }));
 
 beforeEach(() => {
   // jsdom has no object URLs (the photo picker previews thumbnails with them).
-  URL.createObjectURL = vi.fn(() => 'blob:preview');
+  URL.createObjectURL = vi.fn((file: File) => `blob:preview/${file.name}`);
   URL.revokeObjectURL = vi.fn();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -47,6 +49,35 @@ async function pickPhoto(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('combined photo screen (flag on)', () => {
+  it('sends separate camera shots of the name and label in the same request', async () => {
+    await setup();
+    const response = reply({
+      kind: 'label',
+      label: {
+        name: 'Пельмени с курочкой',
+        per100g: { kcal: 218, protein: 9, fat: 11, carbs: 20.7 },
+        per: '100g',
+        confidence: 'high',
+        warnings: [],
+      },
+    });
+    const request = vi.fn((_: RequestInfo | URL, __: RequestInit) => response());
+    vi.stubGlobal('fetch', request);
+    const user = userEvent.setup();
+    await renderApp('/add/ai-photo');
+    const camera = await screen.findByTestId('photo-input-camera');
+    await user.upload(camera, new File(['front'], 'front.jpg', { type: 'image/jpeg' }));
+    await user.upload(camera, new File(['label'], 'label.jpg', { type: 'image/jpeg' }));
+    await user.click(screen.getByRole('button', { name: ru.ai.photo.go }));
+    expect(await screen.findByRole('heading', { name: ru.ai.photo.productTitle })).toBeVisible();
+    expect(screen.getByLabelText(ru.foods.name)).toHaveValue('Пельмени с курочкой');
+    const body = JSON.parse(String(request.mock.calls[0]?.[1].body));
+    expect(body.messages[0].content.slice(0, 2)).toMatchObject([
+      { type: 'image', source: { data: btoa('front.jpg') } },
+      { type: 'image', source: { data: btoa('label.jpg') } },
+    ]);
+  });
+
   it('a meal photo goes to the review screen', async () => {
     await setup();
     vi.stubGlobal(

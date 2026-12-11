@@ -13,7 +13,6 @@ import java.io.FileNotFoundException;
 
 /** Exposes only the exact camera output and the signed APK to Android's system activities. */
 public final class AppFiles extends ContentProvider {
-    static final String CAMERA = "photo.jpg";
     static final String UPDATE = "Eat.apk";
     private static final String AUTHORITY = "dev.andrikm12345.eat.files";
 
@@ -21,11 +20,15 @@ public final class AppFiles extends ContentProvider {
         return Uri.parse("content://" + AUTHORITY + "/" + name);
     }
 
+    static boolean isCameraFile(String name) {
+        return name != null && name.matches("photo-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.jpg");
+    }
+
     private File file(Uri uri) {
         String name = uri.getLastPathSegment();
         if (!AUTHORITY.equals(uri.getAuthority())
                 || uri.getPathSegments().size() != 1
-                || !(CAMERA.equals(name) || UPDATE.equals(name))) {
+                || !(isCameraFile(name) || UPDATE.equals(name))) {
             throw new IllegalArgumentException("Unknown file");
         }
         return new File(getContext().getCacheDir(), name);
@@ -34,7 +37,7 @@ public final class AppFiles extends ContentProvider {
     @Override public boolean onCreate() { return true; }
 
     @Override public String getType(Uri uri) {
-        return CAMERA.equals(file(uri).getName()) ? "image/jpeg" : "application/vnd.android.package-archive";
+        return isCameraFile(file(uri).getName()) ? "image/jpeg" : "application/vnd.android.package-archive";
     }
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {

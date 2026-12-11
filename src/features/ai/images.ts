@@ -10,12 +10,18 @@ export const AI_IMAGE_MAX_SIDE = 1600;
 export const AI_IMAGE_MAX_PIXELS = 1_100_000;
 export async function toImageBlocks(files: File[]): Promise<ContentBlock[]> {
   const out: ContentBlock[] = [];
-  for (const f of files) {
-    const blob = await compressImage(f, AI_IMAGE_MAX_SIDE, 0.8, AI_IMAGE_MAX_PIXELS);
-    out.push({
-      type: 'image',
-      source: { type: 'base64', media_type: 'image/jpeg', data: await blobToBase64(blob) },
-    });
+  for (const [index, file] of files.entries()) {
+    try {
+      const blob = await compressImage(file, AI_IMAGE_MAX_SIDE, 0.8, AI_IMAGE_MAX_PIXELS);
+      out.push({
+        type: 'image',
+        source: { type: 'base64', media_type: 'image/jpeg', data: await blobToBase64(blob) },
+      });
+    } catch {
+      throw new Error(
+        `не удалось прочитать фото №${index + 1}. Удалите этот снимок и добавьте его снова`,
+      );
+    }
   }
   return out;
 }
