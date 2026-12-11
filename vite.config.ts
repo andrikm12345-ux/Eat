@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import packageInfo from './package.json' with { type: 'json' };
 
 const { version } = packageInfo;
-const THEME_LIGHT = '#f4f6f3';
+const THEME_LIGHT = '#fff7ed';
 /** Build commit: Netlify gives COMMIT_REF, Vercel VERCEL_GIT_COMMIT_SHA. */
 const COMMIT = process.env.COMMIT_REF ?? process.env.VERCEL_GIT_COMMIT_SHA ?? '';
 

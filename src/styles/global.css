@@ -118,7 +118,11 @@ button {
   animation: page-back var(--dur-2) var(--ease-out) both;
 }
 .page-tab {
-  animation: fade-in var(--dur-2) ease-out both;
+  animation: page-in var(--dur-2) var(--ease-out) both;
+}
+
+details[open] > :not(summary) {
+  animation: page-in var(--dur-2) var(--ease-out) both;
 }
 
 /* Cards of a page rise one after another. */
@@ -255,35 +259,41 @@ html[data-kbd='1'] {
 @property --sky-top {
   syntax: '<color>';
   inherits: true;
-  initial-value: #b7d9ed;
+  initial-value: #ffb38e;
 }
 @property --sky-mid {
   syntax: '<color>';
   inherits: true;
-  initial-value: #e3edf3;
+  initial-value: #ffd4a8;
 }
 @property --sky-bottom {
   syntax: '<color>';
   inherits: true;
-  initial-value: #f3eadf;
+  initial-value: #fff5e7;
 }
 
 [data-sky] {
   --sky-mix: #ffffff;
   --sky-strength: 30%;
-  --hero-text: #17213b;
-  --hero-muted: #35425a;
-  --hero-line: rgb(23 40 33 / 0.24);
+  --hero-text: #41271d;
+  --hero-muted: #573b2d;
+  --hero-line: rgb(80 38 25 / 0.22);
   --hero-protein: #185448;
   --hero-fat: #62440a;
   --hero-carbs: #294b8d;
-  --hero-status: #344a9b;
+  --hero-status: #813321;
   --hero-over: #7d3618;
   --hero-chip: rgb(255 255 255 / 0.48);
   --sky-a: color-mix(in srgb, var(--sky-top), var(--sky-mix) var(--sky-strength));
   --sky-b: color-mix(in srgb, var(--sky-mid), var(--sky-mix) var(--sky-strength));
   --sky-c: color-mix(in srgb, var(--sky-bottom), var(--sky-mix) var(--sky-strength));
-  --sky-gradient: linear-gradient(155deg, var(--sky-a), var(--sky-b) 56%, var(--sky-c));
+  --sky-gradient:
+    radial-gradient(
+      ellipse at 98% 0%,
+      color-mix(in srgb, var(--sky-c) 62%, transparent),
+      transparent 63%
+    ),
+    linear-gradient(145deg, var(--sky-a), var(--sky-b) 58%, var(--sky-c));
   --sky-gradient-nav: linear-gradient(110deg, var(--sky-a), var(--sky-b) 56%, var(--sky-c));
   transition:
     --sky-top 900ms linear,
@@ -291,10 +301,10 @@ html[data-kbd='1'] {
     --sky-bottom 900ms linear;
 }
 [data-sky='dark'] {
-  --sky-mix: #14172a;
+  --sky-mix: #241714;
   --sky-strength: 60%;
   --hero-text: #ffffff;
-  --hero-muted: #e5e8f0;
+  --hero-muted: #f5dbce;
   --hero-line: rgb(255 255 255 / 0.26);
   --hero-protein: #a6ead7;
   --hero-fat: #f4d68a;
@@ -302,6 +312,21 @@ html[data-kbd='1'] {
   --hero-status: #f7daa0;
   --hero-over: #ffc0a2;
   --hero-chip: rgb(255 255 255 / 0.17);
+}
+@media (prefers-color-scheme: dark) {
+  [data-sky='light'] {
+    --sky-mix: #251611;
+    --sky-strength: 76%;
+    --hero-text: #fff5ea;
+    --hero-muted: #f3d5c3;
+    --hero-line: rgb(255 225 204 / 0.29);
+    --hero-protein: #c0ebd8;
+    --hero-fat: #ffdb9c;
+    --hero-carbs: #d7dcff;
+    --hero-status: #ffd0a8;
+    --hero-over: #ffc0a2;
+    --hero-chip: rgb(255 231 213 / 0.16);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-sky] {

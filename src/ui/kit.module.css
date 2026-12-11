@@ -1,10 +1,10 @@
 .button {
   transition:
-    transform 0.15s ease,
+    transform var(--dur-2) var(--ease-spring),
     box-shadow 0.2s ease;
   min-height: var(--btn-h);
   padding: 0 var(--sp-5);
-  border-radius: var(--r-field);
+  border-radius: var(--r-pill);
   border: 1px solid transparent;
   font-weight: var(--fw-semibold);
   font-size: var(--fs-4);
@@ -34,7 +34,7 @@
   background: var(--btn-soft);
   color: var(--text);
   border-color: transparent;
-  border-radius: 16px;
+  border-radius: var(--r-pill);
   box-shadow: var(--field-shadow);
 }
 .text {
@@ -44,11 +44,11 @@
   min-width: var(--tap);
 }
 .button:not(:disabled):active {
-  transform: scale(0.97);
+  transform: scale(0.94);
+  box-shadow: 0 2px 5px var(--btn-main-glow);
 }
 .danger {
-  border-radius: 16px;
-  background: var(--danger-soft);
+  background: linear-gradient(140deg, var(--danger-soft), var(--surface));
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 30%, transparent);
 }
@@ -75,7 +75,7 @@
 
 .card {
   background: var(--card-plain);
-  border-radius: 22px;
+  border-radius: var(--r-card);
   box-shadow:
     var(--shadow-card),
     inset 0 0 0 1px var(--tone-edge);
@@ -147,6 +147,9 @@
   box-shadow: var(--field-shadow);
   padding: 0 var(--sp-3);
   min-height: var(--btn-h);
+  transition:
+    border-color var(--dur-1) ease,
+    box-shadow var(--dur-2) ease;
 }
 .invalid {
   border-color: var(--danger);
@@ -282,7 +285,7 @@
   padding: 0 var(--sp-3);
   border-radius: var(--r-pill);
   border: 2px solid transparent;
-  background: var(--field-bg);
+  background: var(--btn-soft);
   box-shadow: var(--field-shadow);
   color: var(--text);
   cursor: pointer;
@@ -290,9 +293,25 @@
 }
 .chipActive {
   border-color: var(--picked);
-  background: var(--sky-accent);
-  color: var(--sky-accent-ink);
+  background: var(--accent-grad);
+  color: var(--btn-main-ink);
   font-weight: var(--fw-bold);
+  animation: choice-in var(--dur-2) var(--ease-spring);
+}
+@keyframes choice-in {
+  from {
+    scale: 0.96;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .button:is(.primary, .secondary):not(:disabled):hover {
+    box-shadow: 0 6px 18px var(--btn-main-glow);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button:not(:disabled):active {
+    transform: none;
+  }
 }
 
 .notice {
@@ -384,7 +403,7 @@
   width: 28px;
 }
 .switch:checked {
-  background: var(--picked);
+  background: var(--accent-grad);
 }
 .switch:checked::after {
   transform: translateX(20px);

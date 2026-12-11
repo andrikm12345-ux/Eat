@@ -50,9 +50,9 @@
     box.setAttribute('role', 'alert');
     box.style.cssText =
       'position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font:17px/1.4 -apple-system,system-ui,sans-serif;background:' +
-      (dark ? '#111513' : '#f4f6f3') +
+      (dark ? '#1f1714' : '#fff7ed') +
       ';color:' +
-      (dark ? '#e9eeeb' : '#16201d');
+      (dark ? '#fff2e5' : '#3c261e');
     var text = document.createElement('p');
     text.textContent =
       'Приложение не загрузилось. Нажмите «Обновить приложение»: сохранённые файлы сбросятся и загрузятся заново. Ваши записи при этом не удаляются.';
@@ -62,7 +62,7 @@
     button.type = 'button';
     button.textContent = 'Обновить приложение';
     button.style.cssText =
-      'min-height:48px;padding:0 24px;border:0;border-radius:12px;background:#1f7266;color:#fff;font:600 17px -apple-system,system-ui,sans-serif';
+      'min-height:48px;padding:0 24px;border:0;border-radius:999px;background:linear-gradient(135deg,#a63220,#ba4b23);color:#fff;font:600 17px -apple-system,system-ui,sans-serif';
     button.addEventListener('click', function () {
       button.disabled = true;
       resetFiles();

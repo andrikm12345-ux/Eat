@@ -4,15 +4,15 @@ export type Sky = { top: string; mid: string; bottom: string; dark: boolean; sta
 
 /** Sky colours at given hours; the colour between two of them is blended. */
 const KEYS: [number, string, string, string][] = [
-  [0, '#0f1430', '#1d2140', '#2a2440'],
-  [5, '#1b2350', '#3b3b6b', '#6b4a6b'],
-  [7, '#6f9fd8', '#f3c6a5', '#f7d9b0'],
-  [10, '#8cc6f0', '#cfe9f7', '#f4ecd8'],
-  [14, '#7fbdeb', '#c4e3f6', '#eef3e0'],
-  [17, '#6c87c9', '#b98aa0', '#f2b98a'],
-  [19, '#30355e', '#7c4a6b', '#e5875a'],
-  [21, '#1d2140', '#2a2b4f', '#4b2f35'],
-  [24, '#0f1430', '#1d2140', '#2a2440'],
+  [0, '#261612', '#412018', '#552b1c'],
+  [5, '#432219', '#794434', '#c77a58'],
+  [7, '#ed936f', '#ffc69a', '#ffe5ab'],
+  [10, '#ffb38e', '#ffd4a8', '#fff5e7'],
+  [14, '#fbb484', '#ffe2ac', '#fff5e7'],
+  [17, '#de7c58', '#edaa78', '#ffdfab'],
+  [19, '#7c3527', '#a54832', '#d7825a'],
+  [21, '#3b211a', '#593023', '#814a32'],
+  [24, '#261612', '#412018', '#552b1c'],
 ];
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

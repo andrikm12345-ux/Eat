@@ -6,14 +6,14 @@
   color-scheme: light dark;
 
   /* ---- surfaces and text (light) ---- */
-  --bg: #f4f6f3;
-  --surface: #ffffff;
-  --surface-2: #eceee9; /* raised / inset */
-  --text: #16201d;
-  --text-muted: #4a5651; /* secondary */
-  --text-faint: #5c6a64; /* tertiary, still 4.5:1 on every surface */
-  --border: #dfe3dd;
-  --border-strong: #c9d0c8;
+  --bg: #fff7ed;
+  --surface: #fffcf8;
+  --surface-2: #f5e9df; /* raised / inset */
+  --text: #3c261e;
+  --text-muted: #635047; /* secondary */
+  --text-faint: #6d564b; /* tertiary, still 4.5:1 on every surface */
+  --border: #ebd9cb;
+  --border-strong: #d7beaf;
   --white: #ffffff;
   --black: #000000;
   --media-scrim: rgb(0 0 0 / 0.55);
@@ -25,14 +25,14 @@
   --glass-solid: rgb(255 255 255 / 0.96);
 
   /* ---- accent ---- */
-  --accent: #4659ad;
-  --accent-2: #7775cf;
-  --accent-soft: #dfe7fa;
-  --accent-wash: #eff2fb;
+  --accent: #a63220;
+  --accent-2: #ba4b23;
+  --accent-soft: #fbe1d5;
+  --accent-wash: #fff1e6;
   --accent-contrast: #ffffff;
   /* White text needs >= 4.5:1 on every point of the gradient, so it only gets darker. */
-  --accent-grad: linear-gradient(135deg, #4562b5, #6353af);
-  --glow: rgb(70 89 173 / 0.25);
+  --accent-grad: linear-gradient(135deg, #a63220, #ba4b23);
+  --glow: rgb(166 50 32 / 0.23);
 
   /* ---- status ---- */
   --success: #2a7a4b;
@@ -75,24 +75,24 @@
   --tone-weight: linear-gradient(140deg, var(--surface), #e4f3dd);
   --tone-water: linear-gradient(140deg, var(--surface), #e1f1fa);
   --tone-activity: linear-gradient(140deg, var(--surface), #eee6f8);
-  --tone-sun: var(--surface);
-  --tone-rose: var(--surface);
-  --tone-sand: var(--surface);
+  --tone-sun: linear-gradient(145deg, var(--surface), var(--accent-wash));
+  --tone-rose: linear-gradient(140deg, var(--surface), var(--accent-soft));
+  --tone-sand: var(--card-plain);
   --tone-mint: linear-gradient(140deg, var(--surface), #ddf1e7);
-  --tone-sky: var(--surface);
-  --card-plain: var(--surface);
+  --tone-sky: var(--card-plain);
+  --card-plain: linear-gradient(145deg, var(--surface), var(--accent-wash));
   --tone-edge: var(--border);
   --chip-on-tone: rgb(255 255 255 / 0.85);
   --water: #3d97f0;
   --sky-accent: var(--accent);
   --btn-main: var(--accent-grad);
   --btn-main-ink: #ffffff;
-  --btn-main-glow: rgb(69 98 181 / 0.24);
-  --btn-soft: #ffffff;
+  --btn-main-glow: rgb(186 75 35 / 0.26);
+  --btn-soft: linear-gradient(145deg, #fffdfa, #f8e8dd);
   --field-bg: #ffffff;
   --field-shadow: 0 2px 8px rgb(60 40 20 / 0.06);
-  --picked: #4659ad;
-  --picked-soft: #edf1fc;
+  --picked: #a63220;
+  --picked-soft: #ffede1;
   --sky-accent-ink: var(--accent-contrast);
 
   /* ---- shadows: two soft steps ---- */
@@ -134,9 +134,9 @@
   --fab-clearance: calc(var(--fab-size) + 10px);
 
   /* ---- radius ---- */
-  --r-field: 12px; /* fields, buttons, chips */
-  --r-card: 16px;
-  --r-sheet: 22px;
+  --r-field: 16px; /* fields, buttons, chips */
+  --r-card: 24px;
+  --r-sheet: 30px;
   --r-pill: 999px;
   --radius: var(--r-card);
   --radius-sm: var(--r-field);
@@ -166,25 +166,25 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111513;
-    --surface: #1a201d;
-    --surface-2: #232b27;
-    --text: #e9eeeb;
-    --text-muted: #b0bab5;
-    --text-faint: #8e9a95;
-    --border: #2b3430;
-    --border-strong: #3a453f;
+    --bg: #1f1714;
+    --surface: #291e1a;
+    --surface-2: #382922;
+    --text: #fff2e5;
+    --text-muted: #d9bdad;
+    --text-faint: #c2a295;
+    --border: #49332b;
+    --border-strong: #62463c;
     --scrim: rgb(0 0 0 / 0.6);
-    --glass: rgb(26 32 29 / 0.82);
-    --glass-solid: rgb(26 32 29 / 0.97);
+    --glass: rgb(41 30 26 / 0.82);
+    --glass-solid: rgb(41 30 26 / 0.97);
 
-    --accent: #bac8ff;
-    --accent-2: #bab1ff;
-    --accent-soft: #303b66;
-    --accent-wash: #222b49;
-    --accent-contrast: #17213b;
-    --accent-grad: linear-gradient(135deg, #4058ad, #5b479f);
-    --glow: rgb(132 148 255 / 0.22);
+    --accent: #ffb997;
+    --accent-2: #ff9e74;
+    --accent-soft: #583126;
+    --accent-wash: #42261f;
+    --accent-contrast: #30160f;
+    --accent-grad: linear-gradient(135deg, #a63220, #b84928);
+    --glow: rgb(255 134 88 / 0.22);
 
     --success: #7bd49c;
     --success-soft: #1c3a2a;
@@ -214,22 +214,22 @@
     --kind-deepen: 0%;
     --on-kind: #0b1a17;
 
-    --tone-food: linear-gradient(140deg, var(--surface), #312922);
+    --tone-food: linear-gradient(140deg, var(--surface), #402820);
     --tone-weight: linear-gradient(140deg, var(--surface), #243528);
     --tone-water: linear-gradient(140deg, var(--surface), #213340);
     --tone-activity: linear-gradient(140deg, var(--surface), #302941);
-    --tone-sun: var(--surface);
-    --tone-rose: var(--surface);
-    --tone-sand: var(--surface);
+    --tone-sun: linear-gradient(145deg, var(--surface), var(--accent-wash));
+    --tone-rose: linear-gradient(140deg, var(--surface), var(--accent-soft));
+    --tone-sand: var(--card-plain);
     --tone-mint: linear-gradient(140deg, var(--surface), #213831);
-    --tone-sky: var(--surface);
-    --card-plain: var(--surface);
-    --btn-soft: var(--surface-2);
+    --tone-sky: var(--card-plain);
+    --card-plain: linear-gradient(145deg, var(--surface), var(--accent-wash));
+    --btn-soft: linear-gradient(145deg, #422e26, #30231e);
     --field-bg: var(--surface-2);
     --field-shadow: none;
-    --picked: #bac8ff;
-    --picked-soft: #303b66;
-    --btn-main-glow: rgb(102 116 217 / 0.22);
+    --picked: #ffb997;
+    --picked-soft: #583126;
+    --btn-main-glow: rgb(255 120 77 / 0.22);
     --tone-edge: var(--border);
     --chip-on-tone: rgb(255 255 255 / 0.08);
     --water: #6fb4f7;

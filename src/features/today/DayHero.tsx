@@ -239,7 +239,11 @@ export function DayHero({
           aria-valuenow={Math.min(totals.kcal, goal.kcal)}
           aria-valuemax={goal.kcal}
         >
-          <span style={{ transform: `scaleX(${Math.min(1, totals.kcal / goal.kcal)})` }} />
+          <span
+            style={{
+              clipPath: `inset(0 ${100 * (1 - Math.min(1, totals.kcal / goal.kcal))}% 0 0 round 999px)`,
+            }}
+          />
         </div>
       )}
       <div className={styles.macros}>

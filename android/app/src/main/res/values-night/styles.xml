@@ -1,7 +1,7 @@
 <resources>
   <style name="EatTheme" parent="android:style/Theme.Material.NoActionBar">
-    <item name="android:windowBackground">#111513</item>
-    <item name="android:statusBarColor">#111513</item>
-    <item name="android:navigationBarColor">#111513</item>
+    <item name="android:windowBackground">#1f1714</item>
+    <item name="android:statusBarColor">#1f1714</item>
+    <item name="android:navigationBarColor">#1f1714</item>
   </style>
 </resources>

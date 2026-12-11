@@ -5,7 +5,7 @@ const { join } = require('node:path');
 const { tmpdir } = require('node:os');
 
 const root = join(__dirname, '..', 'public');
-const brand = ['#4562B5', '#6353AF'];
+const brand = ['#A63220', '#BA4B23'];
 const qPaths = [
   'M360 238a116 116 0 1 1-232 0a116 116 0 1 1 232 0',
   'M307 306l66 66',
@@ -80,7 +80,7 @@ for (const [name, size, radius] of [
 for (const [name, path] of Object.entries(symbols))
   writeFileSync(join(root, 'icons', `shortcut-${name}-96.png`), png(svg(96, artwork(108, path))));
 
-for (const [theme, color] of Object.entries({ light: '#f4f6f3', dark: '#111513' })) {
+for (const [theme, color] of Object.entries({ light: '#fff7ed', dark: '#1f1714' })) {
   for (const [w, h] of [
     [1290, 2796],
     [1179, 2556],

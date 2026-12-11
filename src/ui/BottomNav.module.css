@@ -1,5 +1,8 @@
 /* The floating bottom bar: rounded, in the colours of the sky above. */
 .nav {
+  --active-tab: 0;
+  --active-opacity: 0;
+  isolation: isolate;
   position: fixed;
   left: calc(10px + var(--safe-left));
   right: calc(10px + var(--safe-right));
@@ -12,10 +15,41 @@
   align-items: center;
   height: calc(var(--nav-height) - 8px);
   padding: 0 4px;
-  border-radius: 21px;
+  border-radius: 28px;
   background: var(--sky-gradient-nav);
   border: 1px solid var(--hero-line);
   box-shadow: var(--shadow-2);
+}
+.nav::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 8px) / 5);
+  z-index: -1;
+  border-radius: 21px;
+  background: linear-gradient(135deg, var(--accent-soft), var(--accent-wash));
+  box-shadow: inset 0 0 0 1px var(--hero-line);
+  transform: translateX(calc(var(--active-tab) * 100%));
+  opacity: var(--active-opacity);
+  transition:
+    transform var(--dur-3) var(--ease-spring),
+    opacity var(--dur-1) ease;
+  pointer-events: none;
+}
+.nav:has(.active) {
+  --active-opacity: 1;
+}
+.nav:has(.active:nth-child(2)) {
+  --active-tab: 1;
+}
+.nav:has(.active:nth-child(3)) {
+  --active-tab: 2;
+}
+.nav:has(.active:nth-child(4)) {
+  --active-tab: 3;
+}
+.nav:has(.active:nth-child(5)) {
+  --active-tab: 4;
 }
 
 .link {
@@ -55,9 +89,16 @@
 }
 
 .active {
-  background: var(--accent-soft);
   color: var(--accent);
   font-weight: var(--fw-bold);
+}
+.active .icon {
+  animation: tab-settle 350ms var(--ease-spring) both;
+}
+@keyframes tab-settle {
+  from {
+    transform: translateY(3px) scale(0.88);
+  }
 }
 .link:active {
   transform: scale(0.93);

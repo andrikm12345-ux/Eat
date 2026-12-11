@@ -29,8 +29,30 @@
   opacity: 0;
   animation: fall linear infinite;
 }
-.winter i {
-  background: #fff;
+.winter svg {
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  top: -25px;
+  opacity: 0;
+  stroke: #fffaf4;
+  stroke-width: 1.35;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 1px rgb(147 57 34 / 0.44));
+  animation: snowfall linear infinite;
+}
+@keyframes snowfall {
+  7% {
+    opacity: 0.82;
+  }
+  86% {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(var(--drift), 640px, 0) rotate(185deg);
+  }
 }
 .spring i {
   background: #ed9db8;
@@ -81,5 +103,10 @@
   }
   .stars {
     transition: none;
+  }
+  .winter svg {
+    top: var(--rest-top);
+    animation: none;
+    opacity: 0.72;
   }
 }

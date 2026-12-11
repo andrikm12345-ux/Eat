@@ -32,7 +32,7 @@ final class RequiredUpdateDialog extends Dialog {
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         int mainText = dark ? 0xfff2f6f2 : 0xff17231b;
         int secondaryText = dark ? 0xffc4d1c7 : 0xff4d5a52;
-        int panelColor = dark ? 0xff232b26 : 0xfffffaf2;
+        int panelColor = dark ? 0xff291e1a : 0xfffffaf2;
 
         ScrollView scroll = new ScrollView(context);
         scroll.setBackground(rounded(panelColor, 28));
@@ -61,9 +61,12 @@ final class RequiredUpdateDialog extends Dialog {
         update.setPadding(dp(14), dp(10), dp(14), dp(10));
         update.setStateListAnimator(null);
         update.setBackgroundTintList(null);
+        GradientDrawable buttonFill = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR, new int[]{0xffa63220, 0xffba4b23});
+        buttonFill.setCornerRadius(dp(28));
         update.setBackground(new RippleDrawable(
-                ColorStateList.valueOf(0x2917213b), rounded(0xff4659ad, 16),
-                rounded(Color.WHITE, 16)));
+                ColorStateList.valueOf(0x2930160f), buttonFill,
+                rounded(Color.WHITE, 28)));
         update.setOnClickListener(view -> startUpdate.run());
         add(panel, update, 22);
         setContentView(scroll);

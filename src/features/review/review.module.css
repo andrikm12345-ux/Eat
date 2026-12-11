@@ -4,9 +4,16 @@
   box-shadow:
     var(--shadow-card),
     inset 0 0 0 1px var(--tone-edge);
-  border-radius: 22px;
+  border-radius: var(--r-card);
   padding: var(--sp-3) var(--sp-3) var(--sp-1);
   margin-bottom: var(--sp-2);
+  animation: result-arrive var(--dur-3) var(--ease-out) both;
+}
+@keyframes result-arrive {
+  from {
+    opacity: 0.65;
+    transform: translateY(7px) scale(0.985);
+  }
 }
 .low {
   background: var(--tone-sun);

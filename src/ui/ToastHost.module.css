@@ -37,7 +37,7 @@
   height: 10px;
   border-radius: 50%;
   background: var(--sky-accent);
-  box-shadow: 0 0 0 4px rgb(182 233 142 / 0.3);
+  box-shadow: 0 0 0 4px var(--glow);
 }
 @keyframes toast-in {
   from {
