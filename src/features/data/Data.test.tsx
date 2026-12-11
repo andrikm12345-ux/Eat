@@ -52,6 +52,7 @@ describe('data screen', () => {
   it('shows installation instructions for the current browser platform', async () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone) Safari');
     await renderApp('/more/about');
+    expect(screen.queryByRole('switch', { name: 'Сезонные эффекты' })).toBeNull();
     await userEvent.setup().click(await screen.findByText(ru.about.install));
     expect(await screen.findByText(ru.about.iphone)).toBeVisible();
     expect(screen.queryByText(ru.about.android)).toBeNull();

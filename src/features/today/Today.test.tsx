@@ -21,6 +21,12 @@ async function oats() {
 }
 
 describe('Today', () => {
+  it('shows the seasonal layer automatically even with an old disabled preference', async () => {
+    await repos.settings.set('skyEffects', false);
+    const { container } = await renderApp('/');
+    await waitFor(() => expect(container.querySelector('[data-season]')).toBeInTheDocument());
+  });
+
   it('adds a frequent food in 3 taps (FAB → food → Добавить)', async () => {
     useUi.setState({ date: today() });
     const f = await oats();

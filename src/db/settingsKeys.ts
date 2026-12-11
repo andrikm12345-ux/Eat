@@ -9,7 +9,6 @@ export const SETTINGS = {
   /** Day of week for the weekly check-in (1 = Monday). */
   checkinWeekday: { key: 'checkinWeekday', def: 1 },
   confetti: { key: 'celebrateConfetti', def: true },
-  skyEffects: { key: 'skyEffects', def: true },
   vibrate: { key: 'celebrateVibrate', def: true },
   /** App icon badge: none | protein (g left today) | weigh (days since last weigh-in). */
   badgeMode: { key: 'badgeMode', def: 'none' as 'none' | 'protein' | 'weigh' },

@@ -1,12 +1,9 @@
 import { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { repos } from '../../db/repos';
-import { SETTINGS } from '../../db/settingsKeys';
 import { android, isAndroidApp } from '../../services/android';
 import { ru } from '../../i18n/ru';
 import { forceUpdate } from '../../pwa/forceUpdate';
 import { isInstalledWebApp, webDevice } from '../../pwa/webDevice';
-import { Button, Card, Notice, Switch } from '../../ui/kit';
+import { Button, Card, Notice } from '../../ui/kit';
 import { Page } from '../../ui/Page';
 import styles from '../add/add.module.css';
 
@@ -14,8 +11,6 @@ const t = ru.about;
 
 export default function AboutPage() {
   const [offline, setOffline] = useState(false);
-  const settings = SETTINGS.skyEffects;
-  const effects = useLiveQuery(() => repos.settings.get(settings.key, settings.def), []);
   const device = isAndroidApp ? null : webDevice();
   const installHint =
     !device || isInstalledWebApp()
@@ -48,15 +43,6 @@ export default function AboutPage() {
         >
           {isAndroidApp ? t.androidCheckUpdate : t.updateGo}
         </Button>
-      </Card>
-      <Card title="Оформление">
-        {effects !== undefined && (
-          <Switch
-            label="Сезонные эффекты"
-            checked={effects}
-            onChange={(checked) => void repos.settings.set(settings.key, checked)}
-          />
-        )}
       </Card>
       <Card title="Источники данных">
         <ul>

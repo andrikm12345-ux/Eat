@@ -1,8 +1,5 @@
 import { useSky } from './useSky';
 import { useEffect, useState, type ReactNode } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { repos } from '../../db/repos';
-import { SETTINGS } from '../../db/settingsKeys';
 import { SeasonLayer, Stars } from '../../features/today/SeasonLayer';
 import type { Season } from '../../features/today/scene';
 import styles from './sky.module.css';
@@ -36,17 +33,13 @@ export function SkyHeader({
 }
 
 function Atmosphere({ season, stars }: { season: Season; stars: number }) {
-  const enabled = useLiveQuery(
-    () => repos.settings.get(SETTINGS.skyEffects.key, SETTINGS.skyEffects.def),
-    [],
-  );
   const [visible, setVisible] = useState(() => !document.hidden);
   useEffect(() => {
     const update = () => setVisible(!document.hidden);
     document.addEventListener('visibilitychange', update);
     return () => document.removeEventListener('visibilitychange', update);
   }, []);
-  return enabled && visible ? (
+  return visible ? (
     <>
       <Stars opacity={stars} />
       <SeasonLayer season={season} night={stars > 0.5} />
