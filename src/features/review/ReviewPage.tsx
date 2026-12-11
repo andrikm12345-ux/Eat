@@ -186,7 +186,7 @@ function Review({ initial }: { initial: ReviewDraft }) {
           ))}
         </Notice>
       )}
-      {initial.analysis === 'ai' && !items.some((i) => i.site?.evidence) && (
+      {initial.analysis === 'ai' && items.some((i) => i.source === 'ai') && (
         <Notice tone="info">
           Интернет-источник КБЖУ не подтверждён. Для оценок ИИ сверьте значения.
         </Notice>

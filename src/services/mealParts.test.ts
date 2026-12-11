@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ensureBaseFoods } from '../db/baseFoods';
 import { repos } from '../db/repos';
 import { analyzeMealLocally } from './localMeal';
 import { parseMealText } from '../domain/mealText';
@@ -147,4 +148,20 @@ it.each([
     },
   });
   expect(draft.items[0]?.snapshot?.quantity).not.toHaveProperty('gramsPerUnit');
+});
+
+it.each([
+  ['локальный', analyzeMealLocally],
+  ['с ИИ', analyzeMealByParts],
+] as const)('сценарий %s берёт варёное куриное яйцо из USDA', async (_mode, analyze) => {
+  await ensureBaseFoods(repos);
+  const draft = await analyze(repos, 'Яйцо куриное варёное 55 г', {
+    date: '2026-12-11',
+    time: '08:00',
+  });
+  expect(draft).toMatchObject({
+    analysis: 'local',
+    items: [{ foodId: 'base-173424', source: 'catalog', grams: 55, per100g: { kcal: 155 } }],
+  });
+  expect(draft.items).toHaveLength(1);
 });

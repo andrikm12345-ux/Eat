@@ -6,6 +6,7 @@ import type { Repos } from '../db/repos';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
 import { itemsFromMemory, loadMemory, partOf, recall, type MemoryPart } from './mealMemory';
 import { catalogPortion, groupParts, markVolumeEstimate } from './mealParts';
+import { confirmedCatalogMatch } from './aiFood';
 import { cacheOffDraft, searchOff } from './off';
 
 /** Below this a catalog hit is a different food ("миска салата" → Caesar dressing). */
@@ -52,7 +53,7 @@ export async function analyzeMealLocally(
   const mem = await loadMemory(r);
   const memory: MemoryPart[] = [];
   const one = async (p: ParsedItem): Promise<ReviewItem> => {
-    const local = pickLocal(index, byId, p.query);
+    const local = confirmedCatalogMatch(index, p.query) ?? pickLocal(index, byId, p.query);
     if (local) {
       return {
         key: reviewKey(),

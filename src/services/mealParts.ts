@@ -5,10 +5,10 @@ import { runAi } from '../ai/run';
 import { validateMeal } from '../ai/validators';
 import type { Repos } from '../db/repos';
 import { parseMealText, resolveGrams, type ParsedItem } from '../domain/mealText';
-import { bestMatch, buildIndex } from '../domain/search';
+import { buildIndex } from '../domain/search';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
 import { reviewKey, type ReviewDraft, type ReviewItem } from '../state/review';
-import { sameProduct, mealToDraft } from './aiFood';
+import { confirmedCatalogMatch, sameProduct, mealToDraft } from './aiFood';
 import {
   itemsFromMemory,
   loadMemory,
@@ -217,20 +217,16 @@ export async function analyzeMealByParts(
     // A dish with add-ons goes to the AI whole; a plain fragment may be in the catalog.
     // A quantity makes the catalog enough; without one only a near-exact name does ("банан"),
     // and the usual portion of that food is taken.
-    const m = p ? bestMatch(index, p.query) : null;
-    if (
-      p &&
-      m &&
-      sameProduct(p.query, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name)
-    ) {
+    const food = p ? confirmedCatalogMatch(index, p.query) : undefined;
+    if (p && food) {
       known.push(
         markVolumeEstimate(
           {
             key: reviewKey(),
-            name: m.item.name,
-            grams: resolveGrams(p, m.item),
-            per100g: m.item.per100g,
-            foodId: m.item.id,
+            name: food.name,
+            grams: resolveGrams(p, food),
+            per100g: food.per100g,
+            foodId: food.id,
             source: 'catalog',
             confidence: hasQuantity(p) ? 'high' : 'medium',
           },

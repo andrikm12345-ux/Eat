@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { validateMeal } from '../ai/validators';
+import { ensureBaseFoods } from '../db/baseFoods';
 import { repos } from '../db/repos';
 import type { ReviewDraft } from '../state/review';
 import { clarifyMessage } from './aiClarify';
@@ -60,6 +61,32 @@ describe('mealToDraft with pieces', () => {
     expect(d.items[0]?.grams).toBe(120);
     expect(d.items[0]).not.toHaveProperty('piece');
   });
+
+  it('uses the USDA egg entry when AI adds the word куриное to a boiled egg', async () => {
+    await ensureBaseFoods(repos);
+    const d = await draftOf({
+      name: 'Яйцо куриное варёное',
+      searchHint: 'яйцо',
+      grams: 55,
+      per100g: { kcal: 156, protein: 12, fat: 11, carbs: 0.8 },
+    });
+    expect(d.items[0]).toMatchObject({
+      grams: 55,
+      foodId: 'base-173424',
+      source: 'catalog',
+      per100g: { kcal: 155, protein: 12.6, fat: 10.6, carbs: 1.12 },
+      alt: { source: 'ai' },
+    });
+  });
+
+  it.each(['Яйцо куриное сырое', 'Яйцо куриное жареное', 'Яйцо перепелиное варёное'])(
+    'does not use the boiled chicken egg entry for %s',
+    async (name) => {
+      await ensureBaseFoods(repos);
+      const d = await draftOf({ name, searchHint: 'яйцо варёное' });
+      expect(d.items[0]).not.toMatchObject({ foodId: 'base-173424', source: 'catalog' });
+    },
+  );
 
   it('prefers the weight of "1 шт" the user saved with the product', async () => {
     await repos.foods.add({

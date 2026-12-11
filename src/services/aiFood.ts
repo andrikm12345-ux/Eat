@@ -1,5 +1,5 @@
 import { hasGramNutrition } from './portions';
-import { bestMatch, buildIndex, tokenize, stemOf } from '../domain/search';
+import { bestMatch, buildIndex, tokenize, stemOf, type IndexedItem } from '../domain/search';
 import { atwaterKcal, emptyNutrients, isKcalInconsistent, withKcal } from '../domain/nutrients';
 import type { Food, LocalDate, LocalTime } from '../domain/types';
 import type { Repos } from '../db/repos';
@@ -13,6 +13,26 @@ import type { WebSource } from './webSearch';
 const identity = (name: string) => tokenize(name).map(stemOf).sort().join(' ');
 export const sameProduct = (name: string, candidate: string) =>
   identity(name) === identity(candidate);
+
+// These aliases apply only to a specific bundled item, never to web cards or similar brands.
+const baseFoodAliases = new Map([
+  [identity('Яйцо куриное варёное'), 'base-173424'],
+  [identity('Яйцо куриное вкрутую'), 'base-173424'],
+  [identity('Яйцо вкрутую'), 'base-173424'],
+]);
+
+export function confirmedCatalogMatch(
+  index: readonly IndexedItem<Food>[],
+  name: string,
+): Food | undefined {
+  const match = bestMatch(index, name)?.item;
+  if (match && sameProduct(name, match.brand ? match.name + ' ' + match.brand : match.name)) {
+    return match;
+  }
+  const id = baseFoodAliases.get(identity(name));
+  if (!id) return;
+  return index.find(({ item }) => item.id === id && item.source === 'base' && item.verified)?.item;
+}
 const discrepancy = (left: number, right: number) =>
   Math.abs(left - right) > Math.max(3, Math.max(left, right) * 0.15);
 
@@ -45,11 +65,7 @@ export async function mealToDraft(
       confidence: it.confidence === 'low' ? ('low' as const) : ('medium' as const),
       assumed: it.assumed,
     };
-    const m = bestMatch(index, it.searchHint) ?? bestMatch(index, it.name);
-    // The weight of one piece kept with the product (the user's own "1 шт" or the catalog's
-    // "шт", e.g. an egg without the shell) wins over the AI's guess.
-    const exact =
-      m && sameProduct(it.name, m.item.brand ? m.item.name + ' ' + m.item.brand : m.item.name);
+    const exact = confirmedCatalogMatch(index, it.name);
     const evidence = (meta.refs ?? []).filter(
       ({ evidence }) =>
         evidence?.basis === '100g' &&
@@ -67,12 +83,12 @@ export async function mealToDraft(
             discrepancy(facts.nutrients[k], other.nutrients[k]),
           ),
       );
-    const own = exact ? pieceServing(m.item) : undefined;
+    const own = exact ? pieceServing(exact) : undefined;
     const pieceGrams = own;
     const piece = it.pieces && pieceGrams ? { grams: pieceGrams } : undefined;
     const grams = piece && it.pieces ? Math.round(it.pieces * piece.grams * 10) / 10 : it.grams;
-    if (m && exact && (m.item.source === 'user' || !facts)) {
-      const f: Food = m.item;
+    if (exact && (exact.source === 'user' || !facts)) {
+      const f = exact;
       return {
         key: reviewKey(),
         grams,
@@ -87,12 +103,14 @@ export async function mealToDraft(
         alt: ai,
       };
     }
-    const alt = m
+    const candidateFood =
+      exact ?? bestMatch(index, it.searchHint)?.item ?? bestMatch(index, it.name)?.item;
+    const alt = candidateFood
       ? {
-          name: m.item.name,
-          per100g: m.item.per100g,
+          name: candidateFood.name,
+          per100g: candidateFood.per100g,
           source: 'catalog' as const,
-          foodId: m.item.id,
+          foodId: candidateFood.id,
         }
       : undefined;
     const site = facts && !conflict ? candidate : undefined;
